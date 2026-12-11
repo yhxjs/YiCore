@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Oversized webhook validation checks remain independent of the runner's validation-message language.
 - Temporary MySQL integration-test instances use isolated socket paths on Linux and disable the unused X Protocol listener.
 - Fresh CI runners install the gateway SDK before verifying the standalone example, generate dependency inventories in the verified reactor session, and configure ARM64 emulation for release builds.
+- Final-image smoke requests enforce a deadline through response-body consumption so a stalled request cannot silently terminate the CLI before cleanup.
 
 ### Changed
 

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { access, readFile } from 'node:fs/promises'
@@ -10,6 +11,33 @@ import { test } from 'node:test'
 import { smokeFinalImage } from './smoke-final-image.mjs'
 
 const image = `ghcr.io/example/yicore-server@sha256:${'a'.repeat(64)}`
+
+for (const phase of ['headers', 'body']) test(`stalled readiness ${phase} reach the deadline and clean up in a standalone process`, () => {
+  const script = new URL('./smoke-final-image.mjs', import.meta.url).href
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict'
+    import { smokeFinalImage } from ${JSON.stringify(script)}
+    const image = ${JSON.stringify(image)}
+    const removals = []
+    const never = () => new Promise(() => {})
+    globalThis.fetch = async () => ${JSON.stringify(phase)} === 'headers'
+      ? never() : { ok: true, status: 200, json: never }
+    const docker = async args => {
+      if (args[0] === 'info') return 'amd64'
+      if (args[0] === 'image') return JSON.stringify([{ Id: 'local', Architecture: 'amd64' }])
+      if (args[0] === 'inspect' && args.includes('--format')) return 'healthy'
+      if (args[0] === 'inspect') return JSON.stringify([{ Image: 'local', Config: { Image: image } }])
+      if (args[0] === 'port') return '127.0.0.1:12345'
+      if (args[0] === 'rm') removals.push(args)
+      return ''
+    }
+    await assert.rejects(smokeFinalImage({ image, platform: 'linux/amd64',
+      prefix: 'yicore-smoke-stalled-' + process.pid },
+      { docker, attempts: 1, delay: async () => {} }), /final image readiness failed/)
+    assert.equal(removals.length, 2)
+  `], { encoding: 'utf8', timeout: 15_000, windowsHide: true })
+  assert.equal(result.status, 0, result.stderr || `child exited with ${result.status}`)
+})
 
 async function fixture(t, { readiness = 'UP', failedLanguage, validate = true, newerValidate = true,
   wrongImage = false, arch = 'amd64', flowOutput = 42, flowValid = true, componentValid = true,

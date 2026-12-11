@@ -26,6 +26,26 @@ const dockerCommand = async (args, input = '') => {
 const delay = () => new Promise(resolve => setTimeout(resolve, 2000))
 const secret = () => randomBytes(32).toString('hex')
 
+const requestJson = async (url, options, timeoutMs) => {
+  const controller = new AbortController()
+  let timer
+  // Keep the CLI alive until headers and body settle, even if fetch loses its handles.
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('HTTP request timed out'))
+      controller.abort()
+    }, timeoutMs)
+  })
+  try {
+    return await Promise.race([deadline, (async () => {
+      const response = await fetch(url, { ...options, signal: controller.signal })
+      return { ok: response.ok, status: response.status, data: response.ok ? await response.json() : null }
+    })()])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function cleanup(prefix, docker = dockerCommand) {
   assert.match(prefix, /^yicore-smoke-[a-zA-Z0-9-]+$/, 'invalid smoke resource prefix')
   await Promise.allSettled([
@@ -70,6 +90,7 @@ export async function smokeFinalImage({ image, platform, prefix }, options = {})
     await docker(['run', '-d', '--name', `${prefix}-mysql`, '--network', prefix, '--platform', platform,
       '--env-file', mysqlEnv, '--health-cmd', 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent',
       '--health-interval', '2s', '--health-timeout', '5s', '--health-retries', '90', mysql])
+    console.log('Final image smoke: waiting for database readiness')
     let databaseReady = false
     for (let attempt = 0; attempt < attempts; attempt++) {
       if ((await docker(['inspect', '--format', '{{.State.Health.Status}}', `${prefix}-mysql`])).trim() === 'healthy') {
@@ -89,24 +110,25 @@ export async function smokeFinalImage({ image, platform, prefix }, options = {})
     const address = (await docker(['port', `${prefix}-server`, '8714/tcp'])).trim()
     assert.match(address, /^127\.0\.0\.1:\d+$/, 'smoke must bind loopback only')
     const baseUrl = `http://${address}`
+    console.log('Final image smoke: waiting for server readiness')
     let ready = false
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
-        const response = await fetch(`${baseUrl}/actuator/health/readiness`, { signal: AbortSignal.timeout(5000) })
-        if (response.ok && (await response.json()).status === 'UP') { ready = true; break }
+        const response = await requestJson(`${baseUrl}/actuator/health/readiness`, {}, 5000)
+        if (response.ok && response.data.status === 'UP') { ready = true; break }
       } catch { /* Startup connection failures are retried within the readiness budget. */ }
       await pause()
     }
     assert.ok(ready, 'final image readiness failed')
     let token
     const api = async (method, endpoint, data, extraHeaders = {}) => {
-      const response = await fetch(`${baseUrl}${endpoint}`, {
-        method, signal: AbortSignal.timeout(120_000),
+      const response = await requestJson(`${baseUrl}${endpoint}`, {
+        method,
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extraHeaders },
         ...(data === undefined ? {} : { body: JSON.stringify(data) })
-      })
+      }, 120_000)
       assert.ok(response.ok, `HTTP ${response.status} from ${endpoint}`)
-      const envelope = await response.json()
+      const envelope = response.data
       assert.equal(envelope.code, 200, `API failure at ${endpoint}`)
       return envelope.data
     }
@@ -116,6 +138,7 @@ export async function smokeFinalImage({ image, platform, prefix }, options = {})
     token = (await post('/api/auth/login?client=api', credentials)).token
     assert.ok(token, 'API login must return a token')
     for (const language of ['groovy', 'js']) {
+      console.log(`Final image smoke: verifying published ${language} execution`)
       const scriptCode = `smoke-${language}`
       const scriptData = 'return input.left * input.right;'
       const script = await post('/api/engine/script/authoring', {
