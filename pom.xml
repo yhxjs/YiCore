@@ -67,7 +67,7 @@
         <mybatis-plus.version>3.5.17</mybatis-plus.version>
         <lombok.version>1.18.30</lombok.version>
         <hutool.version>5.8.47</hutool.version>
-        <okhttp.version>5.4.0</okhttp.version>
+        <okhttp.version>5.5.1</okhttp.version>
         <bouncycastle.version>1.85.2</bouncycastle.version>
         <re2j.version>1.8</re2j.version>
         <!-- jna-platform：无直接引用；dnsjava 在 Windows 上读取系统 DNS 配置的间接依赖 -->
