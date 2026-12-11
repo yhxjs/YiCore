@@ -76,7 +76,7 @@
         <jjwt.version>0.12.6</jjwt.version>
         <netty.version>4.1.137.Final</netty.version>
         <springdoc.version>3.0.3</springdoc.version>
-        <xxl-job.version>2.4.2</xxl-job.version>
+        <xxl-job.version>3.5.0</xxl-job.version>
         <groovy.version>4.0.32</groovy.version>
         <graaljs.version>25.6.5.1</graaljs.version>
         <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
