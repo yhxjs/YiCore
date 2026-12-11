@@ -154,7 +154,7 @@ jobs:
 
       - name: Verify action example
         run: |
-          ./mvnw -B --no-transfer-progress -pl yicore-api -am install -Drevision=${{ needs.version.outputs.version }}
+          ./mvnw -B --no-transfer-progress -pl yicore-gateway-client -am install -Drevision=${{ needs.version.outputs.version }}
           ./mvnw -B --no-transfer-progress -f examples/demo-action/pom.xml verify -Dyicore.revision=${{ needs.version.outputs.version }}
 
       # 构建校验用：该 SHA256SUMS 来自 backend-verify 的独立构建，用于发布前比对依赖清单，
@@ -393,6 +393,11 @@ jobs:
         run: |
           image="ghcr.io/${REPOSITORY,,}-${COMPONENT}"
           echo "name=${image}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up QEMU for ARM64 builds
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
+        with:
+          platforms: arm64
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v3.11.1

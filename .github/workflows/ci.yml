@@ -122,7 +122,7 @@ jobs:
 
       - name: Verify action example
         run: |
-          ./mvnw -B --no-transfer-progress -pl yicore-api -am install -DskipTests
+          ./mvnw -B --no-transfer-progress -pl yicore-gateway-client -am install -DskipTests
           ./mvnw -B --no-transfer-progress -f examples/demo-action/pom.xml verify
 
   windows-unit:
