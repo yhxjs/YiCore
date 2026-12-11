@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Loop cancellation and deadline tests now trigger control changes after an iteration finishes, with synchronous and asynchronous executor coverage.
 - Oversized webhook validation checks remain independent of the runner's validation-message language.
 - Temporary MySQL integration-test instances use isolated socket paths on Linux and disable the unused X Protocol listener.
-- Fresh CI runners install the gateway SDK before verifying the standalone example, and release builders configure ARM64 emulation.
+- Fresh CI runners install the gateway SDK before verifying the standalone example, generate dependency inventories in the verified reactor session, and configure ARM64 emulation for release builds.
 
 ### Changed
 

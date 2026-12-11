@@ -95,8 +95,10 @@ jobs:
 
       - name: Test full reactor with real MySQL and Redis ITs
         run: >-
-          ./mvnw -B --no-transfer-progress clean verify
+          ./mvnw -B --no-transfer-progress clean verify dependency:list
           -Drevision=${{ needs.version.outputs.version }}
+          -DoutputFile=${{ github.workspace }}/target/security-scan/maven-dependency-list.txt
+          -DappendOutput=true
           -Dyicore.mysql.it=true
           -Dyicore.mysql.tools=/usr/bin
           -Dyicore.redis.it=true
@@ -165,9 +167,6 @@ jobs:
           cd target/security-scan
           sha256sum server.jar script-worker.jar > SHA256SUMS
           cat SHA256SUMS
-          cd ../..
-          ./mvnw -B --no-transfer-progress -Drevision=${{ needs.version.outputs.version }} dependency:list \
-            > target/security-scan/maven-dependency-list.txt
 
       - name: Upload runtime jar metadata
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
