@@ -403,7 +403,7 @@ jobs:
           echo "name=${image}" >> "${GITHUB_OUTPUT}"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v3.11.1
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v3.11.1
 
       - name: Log in to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v3.4.0
@@ -593,7 +593,7 @@ jobs:
           node --input-type=module -e 'import {readFileSync, appendFileSync} from "node:fs"; const d=JSON.parse(readFileSync("staging/release-image.json", "utf8")); if (!/^ghcr\.io\/[a-z0-9/_.-]+$/.test(d.image) || !/^sha256:[0-9a-f]{64}$/.test(d.digest) || !d.tags?.length || d.tags.some(t=>!t.startsWith(d.image+":") || /\s/.test(t))) throw new Error("Invalid release descriptor"); appendFileSync(process.env.GITHUB_OUTPUT, `json=${JSON.stringify(d)}\n`); appendFileSync(process.env.GITHUB_ENV, `IMAGE=${d.image}\nDIGEST=${d.digest}\nRELEASE_TAGS<<YICORE_TAGS\n${d.tags.join("\n")}\nYICORE_TAGS\n`)'
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v3.11.1
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v3.11.1
 
       - name: Log in to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v3.4.0
