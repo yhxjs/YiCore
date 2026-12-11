@@ -10,7 +10,7 @@ Independent business applications register their gateways with YiCore over HTTP.
 
 Configure **Business access → Gateway providers** first: gateway code, name and enabled state. Save the one-time Access Key and Secret in the business application's secure configuration. Each instance reports its reachable HTTP/HTTPS endpoint during authenticated registration; adding instances requires no platform configuration changes. The provider determines the tenant and allowed gateway; the application cannot choose another tenant. Expand the same row to see IPs, endpoints, heartbeat times, status and registered actions.
 
-Use `com.yicore:yicore-gateway-client:0.1.0` on Java 21. Pass objects annotated with `@ActionSubject`, `@ActionMethod` and `@ActionParam` to `GatewayClient`, call `start()` on startup and `close()` on shutdown. It requires Jackson and the JDK, not the platform runtime or Spring. A complete executable example is in [examples/demo-action](../examples/demo-action).
+Use `com.yicore:yicore-gateway-client:1.0.0` on Java 21. Pass objects annotated with `@ActionSubject`, `@ActionMethod` and `@ActionParam` to `GatewayClient`, call `start()` on startup and `close()` on shutdown. It requires Jackson and the JDK, not the platform runtime or Spring. A complete executable example is in [examples/demo-action](../examples/demo-action).
 
 Flow, draft and component admission rechecks that each gateway exists, is enabled and belongs to the execution tenant. Transferring a flow to another tenant leaves versions referencing the original tenant's gateway unable to execute; replace that reference and publish again.
 

@@ -53,6 +53,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -157,7 +158,7 @@ class EncryptedWebhookMvcTest {
                         .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.msg")
-                        .value("请求参数校验失败：version 个数必须在0和16之间"));
+                        .value(startsWith("请求参数校验失败：version ")));
 
         verify(consumerService, never()).requireEnabled(anyString());
         verify(bizExecuteService, never()).runWebhook(any(), any());

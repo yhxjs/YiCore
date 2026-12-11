@@ -14,6 +14,8 @@ import com.yicore.runtime.error.ErrorCodes;
 import com.yicore.runtime.ir.ExecutionLimits;
 import com.yicore.runtime.trace.TraceEventType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -186,8 +188,9 @@ class WhileExecutionTest {
         assertEquals(1, count(result, TraceEventType.LOOP_ITERATION_STARTED));
     }
 
-    @Test
-    void deadlineIsCheckedBeforeNextCondition() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void deadlineIsCheckedBeforeNextCondition(boolean inline) {
         MutableClock clock = new MutableClock(LoopTestSupport.NOW);
         AtomicInteger conditionCalls = new AtomicInteger();
         MutableComponentRegistry components = registry(
@@ -195,26 +198,25 @@ class WhileExecutionTest {
                     conditionCalls.incrementAndGet();
                     return new BooleanResult(true);
                 }),
-                action("advance", request -> {
-                    clock.advanceMillis(60_001);
-                    return VoidResult.INSTANCE;
-                })
+                action("body", request -> VoidResult.INSTANCE)
         );
         ExecutionLimits defaults = ExecutionLimits.defaults();
-        // 真实组件尝试有充足调度窗口；只有动作推进模拟 Clock 才越过链期限。
+        // 组件执行完成后再推进模拟时钟，验证下一次条件求值前的期限检查。
         ExecutionLimits simulatedDeadline = new ExecutionLimits(
                 60_000, defaults.maxIterations(), defaults.maxParallelism(), defaults.maxDepth(),
                 defaults.maxNodeExecutions(), defaults.maxContextBytes()
         );
         CompiledChain chain = compile(components,
                 whileComponent("loop", componentNode("condition-node", "condition"),
-                        componentNode("body-node", "advance")), simulatedDeadline);
+                        componentNode("body-node", "body")), simulatedDeadline);
         TreeChainRuntime runtime = runtime(components);
 
         ExecutionResult result = runtime.execute(
                 chain,
                 Map.of(),
-                options(new CancellationSource(), clock, null)
+                new ExecutionOptions(null, event -> {
+                    if (event.type() == TraceEventType.LOOP_ITERATION_FINISHED) clock.advanceMillis(60_001);
+                }, new CancellationSource(), clock, inline ? Runnable::run : null, null)
         );
 
         assertEquals(ExecutionStatus.TIMED_OUT, result.status());

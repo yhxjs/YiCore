@@ -2,11 +2,11 @@
 
 ## Supported Versions
 
-Until the first stable release, security fixes are applied to the latest 0.1.x release and the current default branch.
+Security fixes are applied to the latest 1.0.x release and the current default branch.
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x | Yes |
+| 1.0.x | Yes |
 | Older snapshots | No |
 
 ## Reporting a Vulnerability

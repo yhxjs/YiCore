@@ -70,7 +70,7 @@ mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS yicore DEFAULT CHARSET utf8mb4
 
 ```bash
 ./mvnw -pl yicore-server,yicore-script-worker -am package -DskipTests
-java -jar yicore-server/target/yicore-server-0.1.0.jar "--yicore.runtime.worker-java-executable=YOUR_GRAALVM_JAVA_EXECUTABLE"
+java -jar yicore-server/target/yicore-server-1.0.0.jar "--yicore.runtime.worker-java-executable=YOUR_GRAALVM_JAVA_EXECUTABLE"
 ```
 
 PowerShell 使用 `.\mvnw.cmd` 替代 `./mvnw`。默认 Worker JAR 位于 `yicore-script-worker/target/yicore-script-worker.jar`；单实例默认关闭 Redis 和集群同步，调度 provider 为 `none`。

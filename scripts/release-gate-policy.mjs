@@ -5,6 +5,12 @@
 export function releaseGateViolations(ci, release) {
   const job = (source, name) => source.match(new RegExp(`^  ${name}:[\\s\\S]*?(?=^  [a-z][a-z-]*:|$(?![\\s\\S]))`, 'm'))?.[0] ?? ''
   const violations = []
+  for (const [label, source] of [['CI', ci], ['release', release]]) {
+    const triggers = source.match(/^on:\s*\n([\s\S]*?)(?=^\S)/m)?.[1] ?? ''
+    if (!/^\s*push:\s+tags:\s+-\s*["']?v\*["']?\s*$/.test(triggers)) {
+      violations.push(`${label} must run only on v-prefixed tag pushes`)
+    }
+  }
   for (const [label, backend] of [['CI', job(ci, 'backend')], ['release', job(release, 'backend-verify')]]) {
     const reactor = backend.match(/- name: Test full reactor[\s\S]*?(?=\n      - name:)/)?.[0] ?? ''
     if (!/clean verify\b/.test(reactor) || /clean package\b|-D(?:skipTests|skipITs|maven\.test\.skip)(?:=true)?\b/.test(reactor)) {

@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { releaseGateViolations } from './release-gate-policy.mjs'
-import { resolveReleaseVersion } from './release-version.mjs'
+import { classifyReleaseVersion } from './release-version.mjs'
 
 const workflow = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8')
 const backend = workflow.match(/^  backend-verify:[\s\S]*?(?=^  [a-z][a-z-]*:|$(?![\s\S]))/m)?.[0]
@@ -32,6 +32,17 @@ test('the release backend verifies capacity with a local MySQL executable', () =
   assert.match(backend, /-Dyicore\.test\.mysqld=\/usr\/sbin\/mysqld/)
 })
 
+test('CI and release reject branch, pull request, manual, and scheduled triggers', () => {
+  for (const source of [ci, workflow]) {
+    for (const event of ['pull_request:', 'workflow_dispatch:', 'schedule:\n    - cron: "0 0 * * *"']) {
+      const changed = source.replace(/^on:\r?\n/m, `on:\n  ${event}\n`)
+      assert.ok(releaseGateViolations(changed, changed).some(v => v.includes('only on v-prefixed tag pushes')))
+    }
+    const branches = source.replace('tags:', 'branches:')
+    assert.ok(releaseGateViolations(branches, branches).some(v => v.includes('only on v-prefixed tag pushes')))
+  }
+})
+
 test('the release backend rejects skipped mandatory integration tests before publishing artifacts', () => {
   assert.ok(backend)
   assert.match(backend, /Assert gated integration tests actually ran/)
@@ -49,7 +60,7 @@ test('release version and mutable image channels use the shared SemVer classific
   assert.match(version, /image-tag: \$\{\{ steps\.release-version\.outputs\.image-tag \}\}/)
   assert.match(version, /run: node scripts\/release-version\.mjs/)
   assert.ok(version.indexOf('uses: actions/checkout@') < version.indexOf('run: node scripts/release-version.mjs'))
-  for (const field of ['EVENT_NAME', 'INPUT_VERSION', 'REF_NAME', 'REF_TYPE', 'DEFAULT_BRANCH']) {
+  for (const field of ['EVENT_NAME', 'REF_NAME', 'REF_TYPE']) {
     assert.match(version, new RegExp(`${field}: \\$\\{\\{`))
   }
   const metadata = workflow.match(/- name: Generate release image metadata[\s\S]*?(?=\n      - name:)/)?.[0] ?? ''
@@ -68,8 +79,7 @@ test('workflow latest condition retains stable push and excludes every manual or
       ['1.2.3', true], ['1.2.3+build.4', true], ['1.2.3-rc.1', false],
       ['1.2.3-beta.2', false], ['1.2.3-rc.1+build.4', false]
     ]) {
-      const classified = resolveReleaseVersion({ EVENT_NAME: event, INPUT_VERSION: version,
-        REF_NAME: event === 'push' ? `v${version}` : 'main', REF_TYPE: event === 'push' ? 'tag' : 'branch', DEFAULT_BRANCH: 'main' })
+      const classified = classifyReleaseVersion(version)
       const enabled = runInNewContext(condition, {
         github: { event_name: event }, needs: { version: { outputs: { prerelease: String(classified.prerelease) } } }
       })
@@ -78,7 +88,7 @@ test('workflow latest condition retains stable push and excludes every manual or
   }
 })
 
-test('supply-chain policy recognizes the shared manual default-branch gate', () => {
+test('supply-chain policy recognizes the shared tag-only release gate', () => {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./verify-supply-chain-policy.mjs', import.meta.url))], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr || result.stdout)
 })

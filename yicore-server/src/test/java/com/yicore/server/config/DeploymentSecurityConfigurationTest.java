@@ -352,19 +352,18 @@ class DeploymentSecurityConfigurationTest {
     }
 
     @Test
-    void releaseRestrictsManualPublicationAndProtectsStableVersions() throws IOException {
+    void releaseUsesTagIdentityAndProtectsStableVersions() throws IOException {
         Map<String, Object> workflow = yaml(repository.resolve(".github/workflows/release.yml"));
         Map<String, Object> jobs = map(workflow.get("jobs"));
         Map<String, Object> version = map(jobs.get("version"));
         Map<String, Object> resolveVersion = step(version, "Resolve and validate release version");
         Map<String, Object> versionEnvironment = map(resolveVersion.get("env"));
-        assertEquals("${{ github.event.repository.default_branch }}",
-                versionEnvironment.get("DEFAULT_BRANCH"));
+        assertEquals(Map.of(
+                "EVENT_NAME", "${{ github.event_name }}",
+                "REF_NAME", "${{ github.ref_name }}",
+                "REF_TYPE", "${{ github.ref_type }}"), versionEnvironment);
         String versionCommand = String.valueOf(resolveVersion.get("run"));
         assertEquals("node scripts/release-version.mjs", versionCommand.trim());
-        assertEquals("${{ github.event_name }}", versionEnvironment.get("EVENT_NAME"));
-        assertEquals("${{ github.ref_name }}", versionEnvironment.get("REF_NAME"));
-        assertEquals("${{ github.ref_type }}", versionEnvironment.get("REF_TYPE"));
 
         Map<String, Object> images = map(jobs.get("images"));
         Map<String, Object> promote = map(jobs.get("promote"));

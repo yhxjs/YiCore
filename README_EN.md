@@ -70,7 +70,7 @@ Run from the repository root, replacing the placeholder with the absolute path t
 
 ```bash
 ./mvnw -pl yicore-server,yicore-script-worker -am package -DskipTests
-java -jar yicore-server/target/yicore-server-0.1.0.jar "--yicore.runtime.worker-java-executable=YOUR_GRAALVM_JAVA_EXECUTABLE"
+java -jar yicore-server/target/yicore-server-1.0.0.jar "--yicore.runtime.worker-java-executable=YOUR_GRAALVM_JAVA_EXECUTABLE"
 ```
 
 In PowerShell, replace `./mvnw` with `.\mvnw.cmd`. The default Worker JAR is `yicore-script-worker/target/yicore-script-worker.jar`. Single-instance defaults disable Redis, cluster synchronization, with the scheduling provider set to `none`.

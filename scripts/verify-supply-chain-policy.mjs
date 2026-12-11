@@ -266,8 +266,8 @@ if (release === null) {
   }
 
   const releaseSafetyRequirements = [
-    ['manual release default-branch restriction',
-      /DEFAULT_BRANCH:\s*\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}\s+run: node scripts\/release-version\.mjs/i],
+    ['release tag source verification',
+      /REF_TYPE:\s*\$\{\{\s*github\.ref_type\s*\}\}\s+run: node scripts\/release-version\.mjs/i],
     ['version-and-component release concurrency',
       /group:\s*release-\$\{\{\s*needs\.version\.outputs\.version\s*\}\}-\$\{\{\s*matrix\.component\s*\}\}/i],
     ['protected release environment', /environment:\s*release/i],
@@ -284,8 +284,8 @@ if (release === null) {
 
   const releaseVersionFile = path.join(repositoryRoot, 'scripts', 'release-version.mjs')
   const releaseVersion = await read(releaseVersionFile)
-  if (!/env\.EVENT_NAME === 'workflow_dispatch'[\s\S]*?env\.REF_TYPE !== 'branch' \|\| !env\.DEFAULT_BRANCH \|\| env\.REF_NAME !== env\.DEFAULT_BRANCH[\s\S]*?throw new Error/.test(releaseVersion ?? '')) {
-    failures.push(`${relative(releaseVersionFile)} lacks manual release default-branch restriction`)
+  if (!/env\.EVENT_NAME !== 'push' \|\| env\.REF_TYPE !== 'tag' \|\| !env\.REF_NAME\?\.startsWith\('v'\)[\s\S]*?throw new Error/.test(releaseVersion ?? '')) {
+    failures.push(`${relative(releaseVersionFile)} must reject releases without a v-prefixed tag push`)
   }
 
   const backendVerification = release.match(/^  backend-verify:[\s\S]*?(?=^  [a-z][a-z-]*:|$(?![\s\S]))/m)?.[0] ?? ''

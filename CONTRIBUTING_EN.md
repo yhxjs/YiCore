@@ -23,6 +23,8 @@ npm --version
 
 ## Build and Test
 
+GitHub Actions runs CI and releases only on pushes of `v*` version tags. Branch pushes, pull requests, and manual dispatch do not trigger workflows; scheduled Dependabot version updates are disabled. Run the relevant checks locally before contributing.
+
 Run the default backend tests (see the real-backend matrix below for release verification):
 
 ```bash

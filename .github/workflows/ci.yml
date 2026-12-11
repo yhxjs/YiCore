@@ -2,11 +2,8 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-      - master
-  pull_request:
-  workflow_dispatch:
+    tags:
+      - "v*"
 
 permissions:
   contents: read
@@ -268,7 +265,7 @@ jobs:
           export YICORE_GATEWAY_BIND=127.0.0.1
           export YICORE_GATEWAY_KEY="$YICORE_DEMO_SMS_KEY"
           export YICORE_GATEWAY_SECRET="$YICORE_DEMO_SMS_SECRET"
-          java -jar ../examples/sms-gateway/target/sms-gateway-0.1.0.jar > "$RUNNER_TEMP/yicore-gateway.log" 2>&1 &
+          java -jar ../examples/sms-gateway/target/sms-gateway-1.0.0.jar > "$RUNNER_TEMP/yicore-gateway.log" 2>&1 &
           gateway_pid=$!
           npx playwright test --config=playwright.real.config.ts
 

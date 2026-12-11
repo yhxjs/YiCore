@@ -17,21 +17,10 @@ export function classifyReleaseVersion(version) {
 }
 
 export function resolveReleaseVersion(env) {
-  let candidate
-  if (env.EVENT_NAME === 'push') {
-    if (env.REF_TYPE !== 'tag' || !env.REF_NAME?.startsWith('v')) {
-      throw new Error('Push releases must use a v-prefixed tag')
-    }
-    candidate = env.REF_NAME.slice(1)
-  } else if (env.EVENT_NAME === 'workflow_dispatch') {
-    if (env.REF_TYPE !== 'branch' || !env.DEFAULT_BRANCH || env.REF_NAME !== env.DEFAULT_BRANCH) {
-      throw new Error(`Manual releases must run from the default branch: ${env.DEFAULT_BRANCH}`)
-    }
-    candidate = env.INPUT_VERSION?.replace(/^v/, '')
-  } else {
-    throw new Error(`Unsupported release event: ${env.EVENT_NAME}`)
+  if (env.EVENT_NAME !== 'push' || env.REF_TYPE !== 'tag' || !env.REF_NAME?.startsWith('v')) {
+    throw new Error('Releases must use a v-prefixed tag push')
   }
-  return classifyReleaseVersion(candidate)
+  return classifyReleaseVersion(env.REF_NAME.slice(1))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

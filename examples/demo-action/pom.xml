@@ -7,7 +7,7 @@
     <!-- 独立示例模块：不进根 reactor，避免污染主构建 -->
     <groupId>com.yicore.examples</groupId>
     <artifactId>demo-action</artifactId>
-    <version>0.1.0</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
     <name>demo-action</name>
     <description>YiCore examples — minimal @ActionSubject plugin (echo)</description>
@@ -15,7 +15,7 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <yicore.revision>0.1.0</yicore.revision>
+        <yicore.revision>1.0.0</yicore.revision>
     </properties>
 
     <dependencies>

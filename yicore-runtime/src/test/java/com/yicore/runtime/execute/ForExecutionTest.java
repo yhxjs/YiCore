@@ -13,6 +13,7 @@ import com.yicore.runtime.trace.TraceEventType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -152,14 +153,14 @@ class ForExecutionTest {
         );
     }
 
-    @Test
-    void cancellationBeforeNextRoundStopsWithoutStartingAnotherIterationAndClosesScope() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void cancellationBeforeNextRoundStopsWithoutStartingAnotherIterationAndClosesScope(boolean inline) {
         CancellationSource cancellation = new CancellationSource();
         AtomicInteger calls = new AtomicInteger();
         MutableComponentRegistry components = registry(action("cancel", request -> {
             assertEquals(calls.get(), request.input().get("loop.index"));
             calls.incrementAndGet();
-            cancellation.cancel("stop");
             return VoidResult.INSTANCE;
         }));
         TreeChainRuntime runtime = runtime(components);
@@ -167,7 +168,9 @@ class ForExecutionTest {
         ExecutionResult result = runtime.execute(
                 compile(runtime, forNode("loop", 3, componentNode("body", "cancel"))),
                 Map.of(),
-                options(cancellation, LoopTestSupport.fixedClock(), null)
+                new ExecutionOptions(null, event -> {
+                    if (event.type() == TraceEventType.LOOP_ITERATION_FINISHED) cancellation.cancel("stop");
+                }, cancellation, LoopTestSupport.fixedClock(), inline ? Runnable::run : null, null)
         );
 
         assertEquals(ExecutionStatus.CANCELLED, result.status());

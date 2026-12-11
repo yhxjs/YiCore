@@ -46,7 +46,7 @@ docker compose --env-file .env -f examples/sms-gateway/compose.yaml up -d --buil
 | `YICORE_GATEWAY_PORT` / `YICORE_GATEWAY_BIND` | 默认 `9091` / `0.0.0.0` |
 
 ```sh
-java -Djdk.httpserver.maxConnections=128 -Dsun.net.httpserver.idleInterval=5 -jar examples/sms-gateway/target/sms-gateway-0.1.0.jar
+java -Djdk.httpserver.maxConnections=128 -Dsun.net.httpserver.idleInterval=5 -jar examples/sms-gateway/target/sms-gateway-1.0.0.jar
 ```
 
 ## 查看与调用

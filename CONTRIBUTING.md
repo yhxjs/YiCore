@@ -23,6 +23,8 @@ npm --version
 
 ## 构建与测试
 
+GitHub Actions 仅在推送 `v*` 版本标签时运行 CI 与发布。普通分支推送、Pull Request 和手动操作不触发工作流，定时 Dependabot 版本更新已停用；贡献前请在本地执行与改动相关的检查。
+
 后端默认测试（完整发布验证见下方真实后端矩阵）：
 
 ```bash

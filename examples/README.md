@@ -30,7 +30,7 @@ mvn -f examples/demo-action/pom.xml package
 | YICORE_GATEWAY_BIND | 可选，默认 `0.0.0.0` |
 
 ```sh
-java -Djdk.httpserver.maxConnections=128 -Dsun.net.httpserver.idleInterval=5 -jar examples/demo-action/target/demo-action-0.1.0.jar
+java -Djdk.httpserver.maxConnections=128 -Dsun.net.httpserver.idleInterval=5 -jar examples/demo-action/target/demo-action-1.0.0.jar
 ```
 
 YiCore 在 Docker 内、示例在宿主机时，应用的 `YICORE_GATEWAY_ENDPOINT` 可设为 `http://host.docker.internal:9090/yicore/rpc`。

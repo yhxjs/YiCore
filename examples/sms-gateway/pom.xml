@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.yicore.examples</groupId>
     <artifactId>sms-gateway</artifactId>
-    <version>0.1.0</version>
+    <version>1.0.0</version>
     <name>YiCore SMS gateway demo</name>
     <description>独立短信网关，通过奕枢 HTTP JSON RPC 主动注册</description>
     <properties>
@@ -15,7 +15,7 @@
     </properties>
     <dependencies>
         <dependency>
-            <groupId>com.yicore</groupId><artifactId>yicore-gateway-client</artifactId><version>0.1.0</version>
+            <groupId>com.yicore</groupId><artifactId>yicore-gateway-client</artifactId><version>1.0.0</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.12.2</version><scope>test</scope>

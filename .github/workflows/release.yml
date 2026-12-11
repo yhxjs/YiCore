@@ -4,12 +4,6 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: SemVer release version, with or without a leading v
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -32,10 +26,8 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: node scripts/release-version.mjs
 
       - name: Require finalized CHANGELOG entry for the release version
@@ -306,7 +298,7 @@ jobs:
           export YICORE_GATEWAY_BIND=127.0.0.1
           export YICORE_GATEWAY_KEY="$YICORE_DEMO_SMS_KEY"
           export YICORE_GATEWAY_SECRET="$YICORE_DEMO_SMS_SECRET"
-          java -jar ../examples/sms-gateway/target/sms-gateway-0.1.0.jar > "$RUNNER_TEMP/yicore-gateway.log" 2>&1 &
+          java -jar ../examples/sms-gateway/target/sms-gateway-1.0.0.jar > "$RUNNER_TEMP/yicore-gateway.log" 2>&1 &
           gateway_pid=$!
           npx playwright test --config=playwright.real.config.ts
 

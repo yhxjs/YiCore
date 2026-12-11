@@ -63,7 +63,7 @@ FlowDocument is the authoritative authoring model; YiCore IR is compiled on the 
 ## Open Source Governance
 
 - The project uses the MIT License. Project metadata remains consistent across POMs, READMEs, and release artifacts.
-- GitHub provides bug-report, feature-request, and configurable issue templates, a pull request template, and dependency-update configuration.
+- GitHub provides bug-report, feature-request, and configurable issue templates and a pull request template. CI and releases run only on `v*` tag pushes. Scheduled Dependabot version updates are disabled; dependency audits remain part of tag verification.
 - Security issues follow `SECURITY.md` through a private channel confirmed by the maintainers. Until one is determined, do not publish an assumed contact or disclose vulnerability details in public issues.
 - `CONTRIBUTING.md` and `CONTRIBUTING_EN.md` maintain the development environment, test matrix, code and documentation conventions, and pull request requirements.
 - Maintainer details, `CODEOWNERS`, and contact channels are published only when real owners exist.

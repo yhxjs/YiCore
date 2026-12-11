@@ -62,7 +62,7 @@ Replace `YOUR_GRAALVM_JAVA_EXECUTABLE` with the absolute path to GraalVM's `java
 
 ```bash
 mvn -pl yicore-server,yicore-script-worker -am package -DskipTests
-java -jar yicore-server/target/yicore-server-0.1.0.jar \
+java -jar yicore-server/target/yicore-server-1.0.0.jar \
   "--yicore.runtime.worker-java-executable=YOUR_GRAALVM_JAVA_EXECUTABLE" \
   --yicore.redis.enabled=false \
   --yicore.registry.cluster-sync.enabled=false \

@@ -63,7 +63,7 @@ YiCore 是独立的通用规则与组件编排项目。仓库中的源码、配�
 ## 开源治理
 
 - 项目使用 MIT License，POM、README 和发布物中的项目元数据保持一致。
-- GitHub 提供 Bug、功能建议和配置化 Issue 模板、Pull Request 模板及依赖更新配置。
+- GitHub 提供 Bug、功能建议和配置化 Issue 模板及 Pull Request 模板。CI 与发布仅由 `v*` 标签推送触发，定时 Dependabot 版本更新已停用；依赖审计保留在标签验证流程中。
 - 安全问题按 `SECURITY.md` 通过维护者确认的私密渠道提交；渠道尚未确定时不发布推测地址，也不在公开 Issue 中披露漏洞细节。
 - `CONTRIBUTING.md` 维护开发环境、测试矩阵、代码与文档约定以及 Pull Request 要求。
 - 维护者信息、`CODEOWNERS` 和联系渠道仅在存在真实责任人时发布。

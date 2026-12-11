@@ -4,6 +4,25 @@ All notable changes to YiCore are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-12
+
+### Added
+
+- First public stable release of YiCore / 奕枢, including the rule runtime, visual console, reusable business components, and HTTP RPC gateway SDK.
+- Bilingual setup and architecture documentation, runnable gateway examples, and container release artifacts with SBOMs, signatures, and native architecture verification gates.
+
+### Fixed
+
+- Transaction proxy creation and runtime refresh after environment promotion.
+- Component catalog filtering when no category is specified and default values for omitted flow document fields.
+- Loop cancellation and deadline tests now trigger control changes after an iteration finishes, with synchronous and asynchronous executor coverage.
+- Oversized webhook validation checks remain independent of the runner's validation-message language.
+
+### Changed
+
+- CI and container releases run only on pushes of `v*` tags. Branch, pull request, manual, and scheduled Dependabot version-update runs are disabled.
+- Build manifests, SDK examples, and setup instructions use version 1.0.0.
+
 ## 0.1.0
 
 ### Added
