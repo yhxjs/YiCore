@@ -52,7 +52,7 @@
     "@vitejs/plugin-vue": "^6.0.1",
     "@vue/test-utils": "^2.4.11",
     "jsdom": "^27.0.1",
-    "sass": "^1.81.0",
+    "sass": "^1.108.2",
     "terser": "^5.51.3",
     "typescript": "~5.6.3",
     "unplugin-auto-import": "^20.2.0",
