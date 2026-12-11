@@ -1,0 +1,20 @@
+[
+  {"name":"missing default","schema":{"type":"object","properties":{"name":{"type":"string","default":"访客"}},"required":["name"]},"value":{},"expected":{"name":"访客"}},
+  {"name":"null is not missing","schema":{"type":"object","properties":{"name":{"type":"string","default":"访客"}}},"value":{"name":null},"error":"NULL"},
+  {"name":"nullable explicit null","schema":{"type":"object","properties":{"name":{"type":["string","null"],"default":"访客"}}},"value":{"name":null},"expected":{"name":null}},
+  {"name":"empty is not missing","schema":{"type":"object","properties":{"name":{"type":"string","default":"访客"}}},"value":{"name":""},"expected":{"name":""}},
+  {"name":"missing required","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]},"value":{},"error":"REQUIRED"},
+  {"name":"no numeric coercion","schema":{"type":"integer"},"value":"12","error":"TYPE"},
+  {"name":"integer rejects fraction","schema":{"type":"integer"},"value":1.5,"error":"TYPE"},
+  {"name":"input rejects extra fields","schema":{"type":"object","properties":{}},"value":{"secret":"<test-secret>"},"error":"UNKNOWN_FIELD"},
+  {"name":"recursive output projection","mode":"output","schema":{"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}}},"value":{"token":"<test-token>","rows":[{"id":1,"password":"<test-password>"}]},"expected":{"rows":[{"id":1}]}},
+  {"name":"array element failure","schema":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},"value":[{}],"error":"REQUIRED"},
+  {"name":"numeric enum","schema":{"type":"number","enum":[1,2]},"value":3,"error":"ENUM"},
+  {"name":"bounds","schema":{"type":"number","minimum":0,"maximum":100},"value":101,"error":"RANGE"},
+  {"name":"date invalid day","schema":{"type":"string","format":"date"},"value":"2026-02-30","error":"FORMAT"},
+  {"name":"date time requires timezone","schema":{"type":"string","format":"date-time"},"value":"2026-12-06T10:00:00","error":"FORMAT"},
+  {"name":"date time retains offset","schema":{"type":"string","format":"date-time"},"value":"2026-12-06T10:00:00+08:00","expected":"2026-12-06T10:00:00+08:00"},
+  {"name":"decimal string preserves precision","schema":{"type":"string","format":"decimal"},"value":"9007199254740993.01","expected":"9007199254740993.01"},
+  {"name":"unicode length counts code points","schema":{"type":"string","minLength":1,"maxLength":1},"value":"😀","expected":"😀"},
+  {"name":"array bound","schema":{"type":"array","items":{"type":"integer"},"maxItems":2},"value":[1,2,3],"error":"RANGE"}
+]

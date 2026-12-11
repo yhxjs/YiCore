@@ -1,0 +1,954 @@
+{
+  "documentVersion": "2.0",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "requestTag": {
+        "type": "string",
+        "title": "业务标记",
+        "default": " demo-flow ",
+        "description": "自动去除首尾空格并转为大写"
+      },
+      "userId": {
+        "type": "string",
+        "title": "用户编号",
+        "description": "DummyJSON 虚构用户编号，默认 1",
+        "default": "1"
+      },
+      "content": {
+        "type": "string",
+        "title": "短信内容",
+        "default": "YiCore 演示通知，仅模拟发送"
+      },
+      "pollCount": {
+        "type": "integer",
+        "title": "回执查询次数",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 5
+      },
+      "precheckEnabled": {
+        "type": "boolean",
+        "title": "发送前预查用户",
+        "default": true,
+        "description": "true 先校验 Mock 用户资料；false 跳过额外预查，组件仍自行获取用户"
+      }
+    },
+    "required": [
+      "requestTag",
+      "userId",
+      "content",
+      "pollCount",
+      "precheckEnabled"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "business": {
+        "type": "object",
+        "properties": {
+          "requestTag": {
+            "type": "string",
+            "title": "规范业务标记",
+            "minLength": 1
+          },
+          "userId": {
+            "type": "string",
+            "title": "用户编号",
+            "minLength": 1
+          },
+          "precheckEnabled": {
+            "type": "boolean",
+            "title": "是否预查"
+          },
+          "pollCount": {
+            "type": "integer",
+            "title": "回执查询次数",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "plannedGatewayCalls": {
+            "type": "integer",
+            "title": "计划网关调用次数",
+            "description": "1 次模拟发送 + pollCount 次状态查询",
+            "minimum": 2,
+            "maximum": 6
+          }
+        },
+        "required": [
+          "requestTag",
+          "userId",
+          "precheckEnabled",
+          "pollCount",
+          "plannedGatewayCalls"
+        ],
+        "title": "业务执行上下文"
+      },
+      "notification": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "firstName": {
+                "type": "string",
+                "title": "名字"
+              },
+              "lastName": {
+                "type": "string",
+                "title": "姓氏"
+              },
+              "phone": {
+                "type": "string",
+                "title": "手机号"
+              }
+            },
+            "required": [
+              "firstName",
+              "lastName",
+              "phone"
+            ],
+            "title": "用户信息"
+          },
+          "messageId": {
+            "type": "string",
+            "title": "消息编号"
+          },
+          "sendStatus": {
+            "type": "string",
+            "title": "发送状态"
+          },
+          "receipts": {
+            "type": "array",
+            "title": "全部查询回执",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attempt": {
+                  "type": "integer",
+                  "title": "查询次数"
+                },
+                "messageId": {
+                  "type": "string",
+                  "title": "消息编号"
+                },
+                "status": {
+                  "type": "string",
+                  "title": "回执状态"
+                },
+                "demo": {
+                  "type": "boolean",
+                  "title": "模拟模式"
+                }
+              },
+              "required": [
+                "attempt",
+                "messageId",
+                "status",
+                "demo"
+              ]
+            },
+            "maxItems": 5
+          },
+          "uniqueStatuses": {
+            "type": "array",
+            "title": "去重回执状态",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "title": "回执状态"
+                },
+                "demo": {
+                  "type": "boolean",
+                  "title": "模拟模式"
+                }
+              },
+              "required": [
+                "status",
+                "demo"
+              ]
+            },
+            "maxItems": 5
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "模拟发送"
+          }
+        },
+        "required": [
+          "user",
+          "messageId",
+          "sendStatus",
+          "receipts",
+          "uniqueStatuses",
+          "demo"
+        ],
+        "title": "短信组件完整输出"
+      },
+      "firstReceipt": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "title": "查询次数"
+          },
+          "messageId": {
+            "type": "string",
+            "title": "消息编号"
+          },
+          "status": {
+            "type": "string",
+            "title": "回执状态"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "模拟模式"
+          }
+        },
+        "required": [
+          "attempt",
+          "messageId",
+          "status",
+          "demo"
+        ],
+        "title": "首条查询回执"
+      }
+    },
+    "required": [
+      "business",
+      "notification",
+      "firstReceipt"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "S_s4n8b2",
+      "name": "流程输入",
+      "kind": "START",
+      "x": 460,
+      "y": 60,
+      "inputs": {}
+    },
+    {
+      "id": "M_q7f3k9",
+      "name": "清洗请求与规范业务标记",
+      "kind": "MAP",
+      "x": 460,
+      "y": 235,
+      "inputs": {
+        "requestTag": {
+          "kind": "INPUT",
+          "path": [
+            "requestTag"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            },
+            {
+              "function": "UPPER",
+              "version": 1
+            }
+          ]
+        },
+        "userId": {
+          "kind": "INPUT",
+          "path": [
+            "userId"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        },
+        "content": {
+          "kind": "INPUT",
+          "path": [
+            "content"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        },
+        "pollCount": {
+          "kind": "INPUT",
+          "path": [
+            "pollCount"
+          ]
+        },
+        "precheckEnabled": {
+          "kind": "INPUT",
+          "path": [
+            "precheckEnabled"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestTag": {
+            "type": "string",
+            "title": "规范业务标记",
+            "minLength": 1
+          },
+          "userId": {
+            "type": "string",
+            "title": "用户编号",
+            "minLength": 1
+          },
+          "content": {
+            "type": "string",
+            "title": "短信内容",
+            "minLength": 1
+          },
+          "pollCount": {
+            "type": "integer",
+            "title": "回执查询次数",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "precheckEnabled": {
+            "type": "boolean",
+            "title": "是否预查"
+          }
+        },
+        "required": [
+          "requestTag",
+          "userId",
+          "content",
+          "pollCount",
+          "precheckEnabled"
+        ]
+      }
+    },
+    {
+      "id": "I_c6r2v8",
+      "name": "是否先预查用户资料",
+      "kind": "IF",
+      "x": 460,
+      "y": 410,
+      "inputs": {},
+      "condition": {
+        "logic": "RULE",
+        "left": {
+          "kind": "NODE",
+          "nodeId": "M_q7f3k9",
+          "path": [
+            "precheckEnabled"
+          ]
+        },
+        "operator": "EQ",
+        "right": {
+          "kind": "CONSTANT",
+          "value": true
+        }
+      }
+    },
+    {
+      "id": "D_h3p9t5",
+      "name": "HTTP 预查 Mock 用户",
+      "kind": "DATA",
+      "x": 160,
+      "y": 600,
+      "inputs": {
+        "userId": {
+          "kind": "NODE",
+          "nodeId": "M_q7f3k9",
+          "path": [
+            "userId"
+          ]
+        }
+      },
+      "operationCode": "demo_http_user_profile",
+      "operationVersion": 1
+    },
+    {
+      "id": "M_d8w4m6",
+      "name": "校验预查必填资料",
+      "kind": "MAP",
+      "x": 160,
+      "y": 775,
+      "inputs": {
+        "firstName": {
+          "kind": "NODE",
+          "nodeId": "D_h3p9t5",
+          "path": [
+            "data",
+            "firstName"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        },
+        "lastName": {
+          "kind": "NODE",
+          "nodeId": "D_h3p9t5",
+          "path": [
+            "data",
+            "lastName"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        },
+        "phone": {
+          "kind": "NODE",
+          "nodeId": "D_h3p9t5",
+          "path": [
+            "data",
+            "phone"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "title": "名字",
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "title": "姓氏",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "title": "手机号",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      }
+    },
+    {
+      "id": "J_t5b2z7",
+      "name": "跳过额外资料预查",
+      "kind": "JUMP",
+      "x": 760,
+      "y": 600,
+      "inputs": {}
+    },
+    {
+      "id": "J_g9x6n3",
+      "name": "汇合后调用短信组件",
+      "kind": "JUMP",
+      "x": 460,
+      "y": 950,
+      "inputs": {}
+    },
+    {
+      "id": "C_u2m7a4",
+      "name": "用户短信与回执轮询 · v1",
+      "kind": "COMPONENT",
+      "x": 460,
+      "y": 1125,
+      "inputs": {
+        "userId": {
+          "kind": "NODE",
+          "nodeId": "M_q7f3k9",
+          "path": [
+            "userId"
+          ]
+        },
+        "content": {
+          "kind": "NODE",
+          "nodeId": "M_q7f3k9",
+          "path": [
+            "content"
+          ]
+        },
+        "pollCount": {
+          "kind": "NODE",
+          "nodeId": "M_q7f3k9",
+          "path": [
+            "pollCount"
+          ]
+        }
+      },
+      "componentCode": "demo_user_sms_polling",
+      "componentVersion": 1
+    },
+    {
+      "id": "M_v6j1r8",
+      "name": "提取首条回执与计算次数",
+      "kind": "MAP",
+      "x": 460,
+      "y": 1300,
+      "inputs": {
+        "firstReceipt": {
+          "kind": "NODE",
+          "nodeId": "C_u2m7a4",
+          "path": [
+            "receipts"
+          ],
+          "steps": [
+            {
+              "function": "JSON_GET",
+              "version": 1,
+              "path": "/0",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attempt": {
+                    "type": "integer",
+                    "title": "查询次数"
+                  },
+                  "messageId": {
+                    "type": "string",
+                    "title": "消息编号"
+                  },
+                  "status": {
+                    "type": "string",
+                    "title": "回执状态"
+                  },
+                  "demo": {
+                    "type": "boolean",
+                    "title": "模拟模式"
+                  }
+                },
+                "required": [
+                  "attempt",
+                  "messageId",
+                  "status",
+                  "demo"
+                ]
+              }
+            }
+          ]
+        },
+        "plannedGatewayCalls": {
+          "kind": "NODE",
+          "nodeId": "M_q7f3k9",
+          "path": [
+            "pollCount"
+          ],
+          "steps": [
+            {
+              "function": "ADD",
+              "version": 1,
+              "operand": {
+                "kind": "CONSTANT",
+                "value": 1
+              }
+            },
+            {
+              "function": "TO_INTEGER",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "firstReceipt": {
+            "type": "object",
+            "properties": {
+              "attempt": {
+                "type": "integer",
+                "title": "查询次数"
+              },
+              "messageId": {
+                "type": "string",
+                "title": "消息编号"
+              },
+              "status": {
+                "type": "string",
+                "title": "回执状态"
+              },
+              "demo": {
+                "type": "boolean",
+                "title": "模拟模式"
+              }
+            },
+            "required": [
+              "attempt",
+              "messageId",
+              "status",
+              "demo"
+            ],
+            "title": "首条查询回执"
+          },
+          "plannedGatewayCalls": {
+            "type": "integer",
+            "title": "计划网关调用次数",
+            "description": "1 次模拟发送 + pollCount 次状态查询",
+            "minimum": 2,
+            "maximum": 6
+          }
+        },
+        "required": [
+          "firstReceipt",
+          "plannedGatewayCalls"
+        ]
+      }
+    },
+    {
+      "id": "M_a4k8p6",
+      "name": "汇总业务上下文与短信结果",
+      "kind": "MAP",
+      "x": 460,
+      "y": 1475,
+      "inputs": {
+        "business": {
+          "kind": "OBJECT",
+          "fields": {
+            "requestTag": {
+              "kind": "NODE",
+              "nodeId": "M_q7f3k9",
+              "path": [
+                "requestTag"
+              ]
+            },
+            "userId": {
+              "kind": "NODE",
+              "nodeId": "M_q7f3k9",
+              "path": [
+                "userId"
+              ]
+            },
+            "precheckEnabled": {
+              "kind": "NODE",
+              "nodeId": "M_q7f3k9",
+              "path": [
+                "precheckEnabled"
+              ]
+            },
+            "pollCount": {
+              "kind": "NODE",
+              "nodeId": "M_q7f3k9",
+              "path": [
+                "pollCount"
+              ]
+            },
+            "plannedGatewayCalls": {
+              "kind": "NODE",
+              "nodeId": "M_v6j1r8",
+              "path": [
+                "plannedGatewayCalls"
+              ]
+            }
+          }
+        },
+        "notification": {
+          "kind": "NODE",
+          "nodeId": "C_u2m7a4",
+          "path": []
+        },
+        "firstReceipt": {
+          "kind": "NODE",
+          "nodeId": "M_v6j1r8",
+          "path": [
+            "firstReceipt"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "business": {
+            "type": "object",
+            "properties": {
+              "requestTag": {
+                "type": "string",
+                "title": "规范业务标记",
+                "minLength": 1
+              },
+              "userId": {
+                "type": "string",
+                "title": "用户编号",
+                "minLength": 1
+              },
+              "precheckEnabled": {
+                "type": "boolean",
+                "title": "是否预查"
+              },
+              "pollCount": {
+                "type": "integer",
+                "title": "回执查询次数",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "plannedGatewayCalls": {
+                "type": "integer",
+                "title": "计划网关调用次数",
+                "description": "1 次模拟发送 + pollCount 次状态查询",
+                "minimum": 2,
+                "maximum": 6
+              }
+            },
+            "required": [
+              "requestTag",
+              "userId",
+              "precheckEnabled",
+              "pollCount",
+              "plannedGatewayCalls"
+            ],
+            "title": "业务执行上下文"
+          },
+          "notification": {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "title": "名字"
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "title": "姓氏"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "title": "手机号"
+                  }
+                },
+                "required": [
+                  "firstName",
+                  "lastName",
+                  "phone"
+                ],
+                "title": "用户信息"
+              },
+              "messageId": {
+                "type": "string",
+                "title": "消息编号"
+              },
+              "sendStatus": {
+                "type": "string",
+                "title": "发送状态"
+              },
+              "receipts": {
+                "type": "array",
+                "title": "全部查询回执",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {
+                      "type": "integer",
+                      "title": "查询次数"
+                    },
+                    "messageId": {
+                      "type": "string",
+                      "title": "消息编号"
+                    },
+                    "status": {
+                      "type": "string",
+                      "title": "回执状态"
+                    },
+                    "demo": {
+                      "type": "boolean",
+                      "title": "模拟模式"
+                    }
+                  },
+                  "required": [
+                    "attempt",
+                    "messageId",
+                    "status",
+                    "demo"
+                  ]
+                },
+                "maxItems": 5
+              },
+              "uniqueStatuses": {
+                "type": "array",
+                "title": "去重回执状态",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "title": "回执状态"
+                    },
+                    "demo": {
+                      "type": "boolean",
+                      "title": "模拟模式"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "demo"
+                  ]
+                },
+                "maxItems": 5
+              },
+              "demo": {
+                "type": "boolean",
+                "title": "模拟发送"
+              }
+            },
+            "required": [
+              "user",
+              "messageId",
+              "sendStatus",
+              "receipts",
+              "uniqueStatuses",
+              "demo"
+            ],
+            "title": "短信组件完整输出"
+          },
+          "firstReceipt": {
+            "type": "object",
+            "properties": {
+              "attempt": {
+                "type": "integer",
+                "title": "查询次数"
+              },
+              "messageId": {
+                "type": "string",
+                "title": "消息编号"
+              },
+              "status": {
+                "type": "string",
+                "title": "回执状态"
+              },
+              "demo": {
+                "type": "boolean",
+                "title": "模拟模式"
+              }
+            },
+            "required": [
+              "attempt",
+              "messageId",
+              "status",
+              "demo"
+            ],
+            "title": "首条查询回执"
+          }
+        },
+        "required": [
+          "business",
+          "notification",
+          "firstReceipt"
+        ]
+      }
+    },
+    {
+      "id": "E_y7e3c9",
+      "name": "流程输出",
+      "kind": "END",
+      "x": 460,
+      "y": 1650,
+      "inputs": {
+        "business": {
+          "kind": "NODE",
+          "nodeId": "M_a4k8p6",
+          "path": [
+            "business"
+          ]
+        },
+        "notification": {
+          "kind": "NODE",
+          "nodeId": "M_a4k8p6",
+          "path": [
+            "notification"
+          ]
+        },
+        "firstReceipt": {
+          "kind": "NODE",
+          "nodeId": "M_a4k8p6",
+          "path": [
+            "firstReceipt"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_01",
+      "source": "S_s4n8b2",
+      "target": "M_q7f3k9",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_02",
+      "source": "M_q7f3k9",
+      "target": "I_c6r2v8",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_03",
+      "source": "I_c6r2v8",
+      "target": "D_h3p9t5",
+      "port": "TRUE"
+    },
+    {
+      "id": "edge_04",
+      "source": "I_c6r2v8",
+      "target": "J_t5b2z7",
+      "port": "FALSE"
+    },
+    {
+      "id": "edge_05",
+      "source": "D_h3p9t5",
+      "target": "M_d8w4m6",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_06",
+      "source": "M_d8w4m6",
+      "target": "J_g9x6n3",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_07",
+      "source": "J_t5b2z7",
+      "target": "J_g9x6n3",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_08",
+      "source": "J_g9x6n3",
+      "target": "C_u2m7a4",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_09",
+      "source": "C_u2m7a4",
+      "target": "M_v6j1r8",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_10",
+      "source": "M_v6j1r8",
+      "target": "M_a4k8p6",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_11",
+      "source": "M_a4k8p6",
+      "target": "E_y7e3c9",
+      "port": "NEXT"
+    }
+  ]
+}

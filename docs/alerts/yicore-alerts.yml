@@ -1,0 +1,194 @@
+# runbook_url values point to the official repository's master branch.
+# When hosting the documentation elsewhere, update yicore-alerts.test.yml together.
+groups:
+  - name: yicore-operational
+    rules:
+      - alert: YiCoreMetricsAbsent
+        # The execution job counter is registered at startup, including idle instances.
+        expr: absent(yicore_execution_jobs_total)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: YiCore execution metrics are absent; check the configured Prometheus scrape or OTLP export pipeline before relying on dependent alerts
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreTelemetryFailures
+        expr: increase(yicore_telemetry_failures_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore telemetry measurements are failing; backlog values may be unknown
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreExecutionRejected
+        expr: increase(yicore_execution_rejections_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore is rejecting asynchronous executions
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreExecutionJobsBacklog
+        expr: yicore_execution_jobs_due > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore has asynchronous execution jobs due for more than ten minutes
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreExecutionExpiredLeases
+        expr: yicore_execution_jobs_expired_leases > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: YiCore has asynchronous execution jobs with expired leases
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreExecutionIndeterminate
+        expr: increase(yicore_execution_jobs_total{outcome="indeterminate"}[10m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore marked asynchronous executions as indeterminate
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreExecutionClaimFailures
+        expr: increase(yicore_execution_jobs_total{outcome="claim_failed"}[10m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore repeatedly fails to claim asynchronous execution jobs from the database
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreCallbackDeliveryBacklog
+        expr: yicore_callback_delivery_due > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore has callback deliveries due for more than ten minutes
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreCallbackExpiredLeases
+        expr: yicore_callback_delivery_expired_leases > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: YiCore has callback deliveries with expired leases
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreCallbackDeadLetters
+        expr: yicore_callback_delivery_dead_letters > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore has callback deliveries in the dead-letter state
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreCallbackFailureRateHigh
+        expr: sum(rate(yicore_callback_deliveries_total{outcome="failed"}[10m])) / clamp_min(sum(rate(yicore_callback_deliveries_total[10m])), 0.001) > 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 10 percent of YiCore callbacks are failing
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreWorkerWaiters
+        expr: max by (language) (yicore_worker_pool_waiting) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore script executions are waiting for a Worker
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreRegistryReconciliationFailed
+        expr: increase(yicore_registry_reconciliations_total{outcome="failed"}[10m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: YiCore Registry reconciliation failed
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreLoginRiskHigh
+        expr: increase(yicore_auth_login_risk_transitions_total{level="high"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore detected distributed login failures for an administrator account
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCorePublicationP95High
+        expr: histogram_quantile(0.95, sum by (le) (rate(yicore_chain_publication_duration_seconds_bucket[10m]))) > 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore publication p95 latency exceeds five seconds
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+      - alert: YiCoreDataRetentionFailure
+        expr: sum by (dataset) (increase(yicore_data_retention_failures_total[25h])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore data retention rolled back a batch
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+
+      - alert: YiCoreDataRetentionBatchBudgetExhausted
+        expr: sum by (dataset) (increase(yicore_data_retention_batch_limit_total[25h])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore exhausted a data retention batch budget; older rows may remain for the next run
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+
+      - alert: YiCoreDataRetentionLag
+        expr: |
+          (time() - yicore_data_retention_oldest_timestamp_seconds{tier="hot"})
+          > (yicore_data_retention_hot_policy_seconds{tier="hot"} + 172800)
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore hot data exceeds its retention window by two days
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+
+      - alert: YiCoreDataRetentionPolicyAbsent
+        # Missing policy must not silently fall back to a potentially wrong default.
+        expr: |
+          yicore_data_retention_oldest_timestamp_seconds{tier="hot"}
+          unless yicore_data_retention_hot_policy_seconds{tier="hot"}
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: YiCore hot retention policy is absent; retention lag cannot be evaluated for this dataset
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+
+      - alert: YiCoreDataRetentionCountMismatch
+        expr: |
+          abs(
+            sum by (instance, dataset) (increase(yicore_data_retention_rows_total{operation="archive"}[25h]))
+            - sum by (instance, dataset) (increase(yicore_data_retention_rows_total{operation="cleanup"}[25h]))
+          ) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: YiCore archive and cleanup observations differ
+          runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md

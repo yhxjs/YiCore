@@ -1,0 +1,188 @@
+# Run from this directory: promtool test rules yicore-alerts.test.yml
+rule_files:
+  - yicore-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: backlog sampling failure alerts while the pipeline and startup metric remain healthy
+    interval: 1m
+    input_series:
+      - series: 'yicore_execution_jobs_total{outcome="accepted",instance="sampling-failure"}'
+        values: '0x20'
+      - series: 'yicore_callback_delivery_due{instance="sampling-failure"}'
+        values: 'NaN NaN NaN NaN NaN 0x15'
+      - series: 'yicore_telemetry_failures_total{instance="sampling-failure"}'
+        values: '0 1 2 3 4 4x15'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: YiCoreTelemetryFailures
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: YiCoreTelemetryFailures
+        exp_alerts:
+          - exp_labels:
+              instance: sampling-failure
+              severity: warning
+            exp_annotations:
+              summary: YiCore telemetry measurements are failing; backlog values may be unknown
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+      - eval_time: 10m
+        alertname: YiCoreTelemetryFailures
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: YiCoreMetricsAbsent
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: YiCoreCallbackDeliveryBacklog
+        exp_alerts: []
+
+  - name: successful zero backlog samples do not trigger telemetry failures
+    interval: 1m
+    input_series:
+      - series: 'yicore_telemetry_failures_total{instance="healthy"}'
+        values: '0x20'
+      - series: 'yicore_callback_delivery_due{instance="healthy"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: YiCoreTelemetryFailures
+        exp_alerts: []
+
+  - name: healthy idle instance exports the startup counter
+    interval: 1m
+    input_series:
+      - series: 'yicore_execution_jobs_total{outcome="accepted",instance="idle"}'
+        values: '0x20'
+      - series: 'yicore_data_retention_batch_limit_total{dataset="exec_step",instance="idle"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: YiCoreMetricsAbsent
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: YiCoreDataRetentionBatchBudgetExhausted
+        exp_alerts: []
+
+  - name: increasing batch limit counter warns that retention budget was exhausted
+    interval: 1m
+    input_series:
+      - series: 'yicore_data_retention_batch_limit_total{dataset="exec_step",instance="busy"}'
+        # OperationalMetrics registers a zero baseline at bind time; a single
+        # exhaustion event then remains at 1 until the next event.
+        values: '0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: YiCoreDataRetentionBatchBudgetExhausted
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: YiCoreDataRetentionBatchBudgetExhausted
+        exp_alerts:
+          - exp_labels:
+              dataset: exec_step
+              severity: warning
+            exp_annotations:
+              summary: YiCore exhausted a data retention batch budget; older rows may remain for the next run
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+
+  - name: missing startup metric fires after ten minutes
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: YiCoreMetricsAbsent
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: YiCoreMetricsAbsent
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: YiCore execution metrics are absent; check the configured Prometheus scrape or OTLP export pipeline before relying on dependent alerts
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/observability.md#告警与处置
+
+  - name: hot retention lag follows defaults custom windows and disabled policies
+    interval: 1m
+    input_series:
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="short"}'
+        values: '-864000x40'
+      - series: 'yicore_data_retention_hot_policy_seconds{dataset="exec_step",tier="hot",instance="short"}'
+        values: '604800x40'
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="long-healthy"}'
+        values: '-1728000x40'
+      - series: 'yicore_data_retention_hot_policy_seconds{dataset="exec_step",tier="hot",instance="long-healthy"}'
+        values: '2592000x40'
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="long-late"}'
+        values: '-2851200x40'
+      - series: 'yicore_data_retention_hot_policy_seconds{dataset="exec_step",tier="hot",instance="long-late"}'
+        values: '2592000x40'
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="default"}'
+        values: '-1468800x40'
+      - series: 'yicore_data_retention_hot_policy_seconds{dataset="exec_step",tier="hot",instance="default"}'
+        values: '1209600x40'
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="disabled"}'
+        values: '-8640000x40'
+      - series: 'yicore_data_retention_hot_policy_seconds{dataset="exec_step",tier="hot",instance="disabled"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="empty"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+      - series: 'yicore_data_retention_hot_policy_seconds{dataset="exec_step",tier="hot",instance="empty"}'
+        values: '604800x40'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: YiCoreDataRetentionLag
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: YiCoreDataRetentionLag
+        exp_alerts:
+          - exp_labels:
+              dataset: exec_step
+              tier: hot
+              instance: short
+              severity: warning
+            exp_annotations:
+              summary: YiCore hot data exceeds its retention window by two days
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+          - exp_labels:
+              dataset: exec_step
+              tier: hot
+              instance: long-late
+              severity: warning
+            exp_annotations:
+              summary: YiCore hot data exceeds its retention window by two days
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+          - exp_labels:
+              dataset: exec_step
+              tier: hot
+              instance: default
+              severity: warning
+            exp_annotations:
+              summary: YiCore hot data exceeds its retention window by two days
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md
+      - eval_time: 31m
+        alertname: YiCoreDataRetentionPolicyAbsent
+        exp_alerts: []
+
+  - name: missing policy warns instead of guessing a default retention window
+    interval: 1m
+    input_series:
+      - series: 'yicore_data_retention_oldest_timestamp_seconds{dataset="exec_step",tier="hot",instance="legacy"}'
+        values: '-8640000x40'
+    alert_rule_test:
+      - eval_time: 31m
+        alertname: YiCoreDataRetentionLag
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: YiCoreDataRetentionPolicyAbsent
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: YiCoreDataRetentionPolicyAbsent
+        exp_alerts:
+          - exp_labels:
+              dataset: exec_step
+              tier: hot
+              instance: legacy
+              severity: warning
+            exp_annotations:
+              summary: YiCore hot retention policy is absent; retention lag cannot be evaluated for this dataset
+              runbook_url: https://github.com/yhxjs/YiCore/blob/master/docs/data-retention-runbook.md

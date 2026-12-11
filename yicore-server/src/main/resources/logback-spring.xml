@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  默认仅控制台日志（容器/集中采集部署形态；裸机 systemd 部署请自行追加
+  RollingFileAppender，或依赖 docker compose 中 logging.max-size 的轮转上限）。
+  traceId 由 TraceIdFilter 写入 MDC 并回写 X-Trace-Id 响应头：
+  把 %X{traceId} 保留在 pattern 中，调用方凭响应头即可在日志中检索关联请求。
+-->
+<configuration>
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [%X{traceId:-}] %logger{40} - %msg %kvp%n</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>

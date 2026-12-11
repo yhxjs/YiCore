@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links: []
+# Use this repository's issue forms for support; Discussions is not enabled.
+# No private security reporting link is published until maintainers verify the channel.
+# Follow SECURITY.md; never submit vulnerabilities through public issues or assumed repositories.

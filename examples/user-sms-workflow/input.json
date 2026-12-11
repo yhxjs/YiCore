@@ -1,0 +1,7 @@
+{
+  "requestTag": " demo-flow ",
+  "userId": "1",
+  "content": " YiCore 业务流程演示通知，仅模拟发送 ",
+  "pollCount": 3,
+  "precheckEnabled": true
+}

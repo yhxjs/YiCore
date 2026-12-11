@@ -1,0 +1,25 @@
+/*
+ * Copyright (c) 2026 YiCore Contributors
+ * SPDX-License-Identifier: MIT
+ */
+package com.yicore.runtime.trace;
+
+public enum TraceEventType {
+    CHAIN_STARTED,
+    CHAIN_FINISHED,
+    NODE_STARTED,
+    NODE_SUCCEEDED,
+    NODE_FAILED,
+    NODE_INPUT,
+    NODE_OUTPUT,
+    DECISION_EVALUATED,
+    ATTEMPT_STARTED,
+    ATTEMPT_FINISHED,
+    BRANCH_STARTED,
+    BRANCH_FINISHED,
+    LOOP_ITERATION_STARTED,
+    LOOP_ITERATION_FINISHED,
+    SCRIPT_PROCESS_STARTED,
+    SCRIPT_PROCESS_FINISHED,
+    CONTEXT_PATCH_APPLIED
+}

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.1",
+  "chain": {
+    "code": "all-nodes",
+    "name": "All nodes",
+    "version": "1",
+    "root": {
+      "id": "container-1", "type": "THEN", "extensions": {},
+      "children": [
+        {"id":"component-1","type":"COMPONENT","component":"component","config":{},"resilience":{"timeoutMs":1000,"maxRetries":2,"retryIntervalMs":50},"extensions":{}},
+        {"id":"when-1","type":"WHEN","children":[{"id":"when-component","type":"COMPONENT","component":"component","config":{},"extensions":{}}],"extensions":{}},
+        {"id":"if-1","type":"IF","condition":{"id":"if-condition","type":"COMPONENT","component":"condition","config":{},"extensions":{}},"thenBranch":{"id":"if-then","type":"THEN","extensions":{}},"elseBranch":{"id":"if-else","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"switch-1","type":"SWITCH","condition":{"id":"switch-condition","type":"COMPONENT","component":"selector","config":{},"extensions":{}},"cases":{"a":{"id":"switch-case","type":"THEN","extensions":{}}},"defaultCase":{"id":"switch-default","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"for-1","type":"FOR","times":1,"body":{"id":"for-body","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"while-1","type":"WHILE","condition":{"id":"while-condition","type":"COMPONENT","component":"condition","config":{},"extensions":{}},"body":{"id":"while-body","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"iterator-1","type":"ITERATOR","iterablePath":"$.input.items","body":{"id":"iterator-body","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"pre-1","type":"PRE","children":[{"id":"pre-component","type":"COMPONENT","component":"component","config":{},"extensions":{}}],"body":{"id":"pre-body","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"try-1","type":"TRY","body":{"id":"try-body","type":"THEN","extensions":{}},"catchBody":{"id":"catch-body","type":"THEN","extensions":{}},"catchMatch":["YC-*"],"catchAs":"error","finallyBody":{"id":"finally-body","type":"THEN","extensions":{}},"extensions":{}},
+        {"id":"break-1","type":"BREAK","extensions":{}},
+        {"id":"script-1","type":"SCRIPT","language":"groovy","scriptRef":{"scriptCode":"script","version":"1","functionLibraryVersion":"none"},"extensions":{}},
+        {"id":"chain-ref-1","type":"COMPONENT_REF","componentRef":{"code":"child","version":"1"},"extensions":{}},
+        {"id":"halt-1","type":"HALT","extensions":{}}
+      ]
+    },
+    "variables": [
+      {"path":"input.orderId","type":"string","direction":"INPUT","required":true,"defaultValue":null,"mergePolicy":"REJECT","customStrategy":null,"description":"Order id"}
+    ]
+  },
+  "limits": {"timeoutMs":30000,"maxIterations":1000,"maxParallelism":16,"maxDepth":32,"maxNodeExecutions":10000,"maxContextBytes":10485760},
+  "ui": {
+    "positions": {
+      "container-1":{"x":10,"y":20},"component-1":{"x":20,"y":20},"when-1":{"x":30,"y":20},"when-component":{"x":40,"y":20},"if-1":{"x":50,"y":20},"if-condition":{"x":60,"y":20},"if-then":{"x":70,"y":20},"if-else":{"x":80,"y":20},"switch-1":{"x":90,"y":20},"switch-condition":{"x":100,"y":20},"switch-case":{"x":110,"y":20},"switch-default":{"x":120,"y":20},"for-1":{"x":130,"y":20},"for-body":{"x":140,"y":20},"while-1":{"x":150,"y":20},"while-condition":{"x":160,"y":20},"while-body":{"x":170,"y":20},"iterator-1":{"x":180,"y":20},"iterator-body":{"x":190,"y":20},"pre-1":{"x":200,"y":20},"pre-component":{"x":210,"y":20},"pre-body":{"x":220,"y":20},"try-1":{"x":230,"y":20},"try-body":{"x":240,"y":20},"catch-body":{"x":250,"y":20},"finally-body":{"x":260,"y":20},"break-1":{"x":270,"y":20},"script-1":{"x":280,"y":20},"chain-ref-1":{"x":290,"y":20},"halt-1":{"x":300,"y":20}
+    },
+    "notes": {"container-1":"Root canvas"},
+    "collapsedNodeIds": ["container-1"],
+    "viewport": {"x":5,"y":-3,"zoom":1.25},
+    "annotations": [
+      {"id":"annotation:root","text":"Root annotation","position":{"x":320,"y":180},"scopeOwnerNodeId":null},
+      {"id":"annotation:for","text":"Loop annotation","position":{"x":260,"y":140},"scopeOwnerNodeId":"for-1"}
+    ]
+  }
+}

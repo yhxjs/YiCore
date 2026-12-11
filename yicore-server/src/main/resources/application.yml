@@ -1,0 +1,189 @@
+server:
+  port: 8714
+  # 保留真实连接来源；可信代理 resolver/filter 单独处理 XFF 和 HTTPS，
+  # 不允许 Spring 先无条件采信客户端的 Forwarded/X-Forwarded-*。
+  forward-headers-strategy: none
+  # 优雅停机：先停止接受新请求，等待 in-flight 请求完成后退出；
+  # timeout 需覆盖执行器/回调的 shutdown-grace-ms（默认 30s）
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        # health 供编排探针；prometheus 供无 OTel collector 形态的指标抓取（FilterConfig 白名单守卫）
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,redis,registry,scheduler,worker
+otel:
+  sdk:
+    disabled: ${OTEL_SDK_DISABLED:true}
+  service:
+    name: ${OTEL_SERVICE_NAME:yicore-server}
+  exporter:
+    otlp:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}
+      protocol: ${OTEL_EXPORTER_OTLP_PROTOCOL:http/protobuf}
+  traces:
+    exporter: ${OTEL_TRACES_EXPORTER:otlp}
+  metrics:
+    exporter: ${OTEL_METRICS_EXPORTER:otlp}
+  logs:
+    exporter: ${OTEL_LOGS_EXPORTER:otlp}
+  instrumentation:
+    micrometer:
+      enabled: true
+    # JDBC span 中的 SQL 语句做脱敏（默认即开启，显式声明防止被关闭）
+    jdbc:
+      statement-sanitizer: true
+spring:
+  application:
+    name: yicore-server
+  lifecycle:
+    # 优雅停机总超时：需覆盖执行器/回调的 shutdown-grace-ms（默认 30s）
+    timeout-per-shutdown-phase: ${YICORE_SHUTDOWN_TIMEOUT:40s}
+  datasource:
+    url: ${YICORE_DB_URL:jdbc:mysql://localhost:3306/yicore?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8}
+    username: ${YICORE_DB_USER:yicore}
+    password: ${YICORE_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # 至少 2；执行租户锁最多占用一半，其余承载轨迹写入、心跳、回调、归档与管理 API
+      maximum-pool-size: ${YICORE_DB_MAX_POOL_SIZE:20}
+      leak-detection-threshold: 30000
+      data-source-properties:
+        socketTimeout: 5000
+  flyway:
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+yicore:
+  deployment:
+    # development 允许本地 HTTP；production 强制会话 Cookie 使用 Secure
+    mode: ${YICORE_DEPLOYMENT_MODE:development}
+  demo:
+    sms:
+      enabled: ${YICORE_DEMO_SMS_ENABLED:false}
+      key: ${YICORE_DEMO_SMS_KEY:}
+      secret: ${YICORE_DEMO_SMS_SECRET:}
+  security:
+    jwt-secret: ${YICORE_JWT_SECRET}
+    jwt-expire-ms: ${YICORE_JWT_EXPIRE_MS:86400000}
+    bootstrap-token: ${YICORE_BOOTSTRAP_TOKEN}
+    cors-allowed-origins: ${YICORE_CORS_ALLOWED_ORIGINS:http://localhost:8521,http://127.0.0.1:8521,http://localhost:4173,http://127.0.0.1:4173}
+    trusted-proxies: ${YICORE_TRUSTED_PROXIES:}
+    allow-reset-admin: false
+    allow-login-protection-unlock: ${YICORE_ALLOW_LOGIN_PROTECTION_UNLOCK:false}
+    # 会话 Cookie 是否加 Secure；本地 HTTP 开发默认 false，生产 TLS 后置 true
+    cookie-secure: ${YICORE_COOKIE_SECURE:false}
+    # 认证 JSON 请求体上限；认证 DTO 只承载短文本，避免未认证入口触发超大解析
+    auth-max-body-bytes: ${YICORE_AUTH_MAX_BODY_BYTES:16384}
+    login-protection:
+      # 独立于用户名的来源请求预算；成功和失败都消耗，不等待密码计算许可。
+      source-max-requests: ${YICORE_LOGIN_SOURCE_MAX_REQUESTS:30}
+      source-window-seconds: ${YICORE_LOGIN_SOURCE_WINDOW_SECONDS:60}
+      max-concurrent: ${YICORE_LOGIN_MAX_CONCURRENT:4}
+  interaction:
+    master-key: ${YICORE_INTERACTION_MASTER_KEY:}
+    max-webhook-request-bytes: ${YICORE_WEBHOOK_MAX_REQUEST_BYTES:1048576}
+  datasource:
+    master-key: ${YICORE_DATASOURCE_MASTER_KEY:}
+  engine:
+    # 引擎控制台（/api/engine/**）请求体上限（字节）：校验/保存/试跑大 IR 的防线，
+    # 与 Webhook 入口的 1MiB 上限对应；调大前评估内存与多实例放大
+    max-body-bytes: ${YICORE_ENGINE_MAX_BODY_BYTES:5242880}
+  http:
+    max-response-bytes: 1048576
+  trace:
+    # 轨迹批写：每 write-batch-size 条事件一次批量 INSERT；max-concurrent-writes 为
+    # 全局并发写库许可数（超出时执行线程在预算内排队），调大前评估 MySQL 写入能力
+    write-batch-size: ${YICORE_TRACE_WRITE_BATCH_SIZE:16}
+    max-concurrent-writes: ${YICORE_TRACE_MAX_CONCURRENT_WRITES:8}
+  redis:
+    # false → MemoryCacheOps（YicoreBootstrapConfig）；true → RedissonCacheOps（RedisConfiguration）
+    enabled: false
+    address: redis://127.0.0.1:6379
+    password: ${YICORE_REDIS_PASSWORD:}
+  runtime:
+    worker-mode: PROCESS
+    worker-jar: yicore-script-worker/target/yicore-script-worker.jar
+    worker-temp-root: ${java.io.tmpdir}/yicore-script-workers
+    worker-pool:
+      # 每语言 worker 进程上限（默认 4）：脚本并发量高时按 CPU 核数调大，
+      # 否则执行池并发脚本节点会排队并在 5s 后 queueTimeout 失败
+      max-workers-per-language: ${YICORE_WORKER_MAX_PER_LANGUAGE:4}
+  registry:
+    cluster-sync:
+      enabled: false
+  execution:
+    finalization-journal-dir: ${YICORE_EXECUTION_FINALIZATION_JOURNAL_DIR:./data/finalization}
+    async:
+      thread-name-prefix: yicore-exec-
+      max-pending-jobs: ${YICORE_EXECUTION_MAX_PENDING_JOBS:10000}
+      max-pending-jobs-per-consumer: ${YICORE_EXECUTION_MAX_PENDING_JOBS_PER_CONSUMER:1000}
+      max-attempts: ${YICORE_EXECUTION_MAX_ATTEMPTS:3}
+      backoff-ms: ${YICORE_EXECUTION_BACKOFF_MS:5000,30000,300000}
+      lease-duration-ms: ${YICORE_EXECUTION_LEASE_DURATION_MS:60000}
+      heartbeat-delay-ms: ${YICORE_EXECUTION_HEARTBEAT_DELAY_MS:20000}
+      poll-delay-ms: ${YICORE_EXECUTION_POLL_DELAY_MS:1000}
+      recovery-delay-ms: ${YICORE_EXECUTION_RECOVERY_DELAY_MS:10000}
+      shutdown-grace-ms: ${YICORE_EXECUTION_SHUTDOWN_GRACE_MS:30000}
+    callback:
+      thread-name-prefix: ${YICORE_CALLBACK_THREAD_NAME_PREFIX:yicore-callback-}
+      worker-threads: ${YICORE_CALLBACK_WORKER_THREADS:2}
+      max-in-flight: ${YICORE_CALLBACK_MAX_IN_FLIGHT:100}
+      connect-timeout-ms: ${YICORE_CALLBACK_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${YICORE_CALLBACK_READ_TIMEOUT_MS:5000}
+      max-attempts: ${YICORE_CALLBACK_MAX_ATTEMPTS:3}
+      backoff-ms: ${YICORE_CALLBACK_BACKOFF_MS:1000,5000,15000}
+      lease-duration-ms: ${YICORE_CALLBACK_LEASE_DURATION_MS:60000}
+      heartbeat-delay-ms: ${YICORE_CALLBACK_HEARTBEAT_DELAY_MS:20000}
+      poll-delay-ms: ${YICORE_CALLBACK_POLL_DELAY_MS:1000}
+      recovery-delay-ms: ${YICORE_CALLBACK_RECOVERY_DELAY_MS:10000}
+      shutdown-grace-ms: ${YICORE_CALLBACK_SHUTDOWN_GRACE_MS:30000}
+  data-retention:
+    enabled: ${YICORE_DATA_RETENTION_ENABLED:true}
+    cron: "${YICORE_DATA_RETENTION_CRON:0 */10 * * * *}"
+    zone: ${YICORE_DATA_RETENTION_ZONE:Asia/Shanghai}
+    batch-size: ${YICORE_DATA_RETENTION_BATCH_SIZE:500}
+    max-batches-per-dataset: ${YICORE_DATA_RETENTION_MAX_BATCHES:20}
+    troubleshooting-hot-days: ${YICORE_DATA_RETENTION_TROUBLESHOOTING_HOT_DAYS:14}
+    business-hot-days: ${YICORE_DATA_RETENTION_BUSINESS_HOT_DAYS:30}
+    audit-hot-days: ${YICORE_DATA_RETENTION_AUDIT_HOT_DAYS:90}
+  job:
+    # none | local | xxl
+    provider: none
+    local:
+      worker-threads: 4
+      queue-capacity: 100
+      execution-timeout-ms: 300000
+    xxl:
+      # 调度中心地址（逗号分隔多址时取第一个做反向同步）
+      admin-addresses: http://127.0.0.1:8080/xxl-job-admin
+      # provider=xxl 时必填：执行器端口 9999 的令牌，留空将拒绝启动
+      access-token: ${YICORE_XXL_ACCESS_TOKEN:}
+      appname: yicore-executor
+      port: 9999
+      log-path: logs/xxl-job/jobhandler
+      # provider=xxl 时必须通过环境变量提供非空、非弱口令凭证
+      admin-username: ${YICORE_XXL_ADMIN_USERNAME:}
+      admin-password: ${YICORE_XXL_ADMIN_PASSWORD:}
+      # 执行器组 ID（Admin「执行器管理」中的 id）
+      job-group: 1
+      executor-handler: yicoreChainHandler
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+springdoc:
+  api-docs:
+    # 默认关闭 API 契约暴露（含 webhook 加密信封格式）；本地开发显式置 true
+    enabled: ${YICORE_SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${YICORE_SWAGGER_ENABLED:false}

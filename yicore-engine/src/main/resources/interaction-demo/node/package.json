@@ -1,0 +1,12 @@
+{
+  "name": "yicore-webhook-node-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node webhook-crypto-demo.js"
+  },
+  "dependencies": {
+    "sm-crypto": "0.3.13"
+  }
+}

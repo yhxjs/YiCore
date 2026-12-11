@@ -1,0 +1,310 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Java 21 reactor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+        env:
+          MYSQL_ROOT_PASSWORD: yicore-ci-password
+        ports:
+          - "33307:3306"
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pyicore-ci-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+      redis:
+        image: redis:7@sha256:595cc6f2bb3af6e03347b90deb6123c6aa2c81dea05ce08128de8a174b6ac67b
+        ports:
+          - "6379:6379"
+        options: >-
+          --health-cmd="redis-cli ping | grep -q PONG"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d7793b545071e98d581d3bf084a51c3213318a07 # v4.9.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Assert Java 21 runtime
+        shell: bash
+        run: |
+          test "$(java -version 2>&1 | awk -F'[\".]' '/version/ {print $2}')" = "21"
+
+      - name: Verify publication and local secret policy
+        run: node scripts/verify-no-local-secrets.mjs
+
+      - name: Install MySQL server for engine integration tests
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mysql-server
+          sudo systemctl start mysql || sudo service mysql start || true
+          test -x /usr/sbin/mysqld
+
+      # 启用真实 MySQL/Redis 与容量测试，并检查集成测试报告中的跳过项。
+      - name: Test full reactor (script port stubbed + real MySQL/Redis ITs)
+        run: >-
+          ./mvnw -B --no-transfer-progress clean verify
+          -Dyicore.mysql.it=true
+          -Dyicore.mysql.tools=/usr/bin
+          -Dyicore.redis.it=true
+          -Dyicore.metrics.capacity=true
+          -Dyicore.test.mysqld=/usr/sbin/mysqld
+          -Dyicore.mysql.url=jdbc:mysql://127.0.0.1:33307/
+          -Dyicore.mysql.user=root
+          -Dyicore.mysql.password=yicore-ci-password
+          -Dyicore.redis.address=redis://127.0.0.1:6379
+
+      - name: Assert gated integration tests actually ran
+        shell: bash
+        run: |
+          reports=$(find . -path "*/surefire-reports/*IntegrationTest.xml" -type f)
+          if [ -z "$reports" ]; then
+            echo "No *IntegrationTest.xml reports under */surefire-reports; gated ITs did not run"
+            exit 1
+          fi
+          while IFS= read -r report; do
+            if grep -qE 'skipped="[1-9]' "$report"; then
+              echo "gated IT skipped: $report"
+              exit 1
+            fi
+          done <<< "$reports"
+
+      - name: Assert shaded worker Failsafe integration test actually ran
+        run: node scripts/verify-worker-failsafe-report.mjs
+
+      - name: Collect Maven runtime artifacts
+        shell: bash
+        run: |
+          mkdir -p target/security-scan
+          cp yicore-server/target/yicore-server-*.jar target/security-scan/server.jar
+          cp yicore-script-worker/target/yicore-script-worker.jar target/security-scan/script-worker.jar
+
+      - name: Scan Maven runtime artifacts
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.70.0
+          scan-type: rootfs
+          scan-ref: target/security-scan
+          scanners: vuln
+          vuln-type: library
+          format: table
+          exit-code: "1"
+          ignore-unfixed: "false"
+          severity: "HIGH,CRITICAL"
+          timeout: 10m0s
+
+      - name: Verify repository independence
+        run: ./mvnw -B --no-transfer-progress -pl yicore-engine -am -Dtest=ProjectIndependenceTest -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Verify action example
+        run: |
+          ./mvnw -B --no-transfer-progress -pl yicore-api -am install -DskipTests
+          ./mvnw -B --no-transfer-progress -f examples/demo-action/pom.xml verify
+
+  windows-unit:
+    name: Windows JDK 21 unit
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d7793b545071e98d581d3bf084a51c3213318a07 # v4.9.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Test with Maven Wrapper (gated ITs auto-skip without MySQL/Redis)
+        shell: cmd
+        run: mvnw.cmd -B --no-transfer-progress test
+
+  frontend:
+    name: Node 20 frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+        env:
+          MYSQL_ROOT_PASSWORD: yicore-ci-password
+          MYSQL_DATABASE: yicore
+        ports:
+          - "33307:3306"
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pyicore-ci-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    defaults:
+      run:
+        working-directory: yicore-ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20.19.0
+          cache: npm
+          cache-dependency-path: yicore-ui/package-lock.json
+
+      - name: Verify supply-chain policy
+        run: |
+          node ../scripts/verify-supply-chain-policy.mjs
+          node --test ../scripts/*.test.mjs
+
+      - name: Verify publication and local secret policy
+        run: node ../scripts/verify-no-local-secrets.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
+
+      - name: Run unit tests
+        run: npm run test:unit -- --run
+
+      - name: Verify source type safety policy
+        run: |
+          npm run check:type-safety
+          npm run test:type-safety
+
+      - name: Type check
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Enforce entry bundle budget
+        run: npm run check:bundle
+
+      - name: Install Chrome for Playwright
+        run: npx playwright install --with-deps chrome
+
+      - name: Run desktop and mobile E2E
+        run: npm run test:e2e
+
+      - name: Run subpath deployment E2E
+        run: npx playwright test --config=playwright.subpath.config.ts
+
+      - name: Set up Java 21 for real-browser smoke
+        uses: actions/setup-java@d7793b545071e98d581d3bf084a51c3213318a07 # v4.9.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Package real-backend smoke runtime
+        working-directory: .
+        run: |
+          ./mvnw -B --no-transfer-progress -pl yicore-server,yicore-script-worker,yicore-gateway-client -am install -DskipTests
+          ./mvnw -B --no-transfer-progress -f examples/sms-gateway/pom.xml verify
+
+      - name: Run real-backend browser smoke
+        shell: bash
+        env:
+          YICORE_DB_URL: jdbc:mysql://127.0.0.1:33307/yicore?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+          YICORE_DB_USER: root
+          YICORE_DB_PASSWORD: yicore-ci-password
+          YICORE_REDIS_ENABLED: "false"
+          YICORE_RUNTIME_WORKER_JAR: ../yicore-script-worker/target/yicore-script-worker.jar
+        run: |
+          export YICORE_JWT_SECRET="$(openssl rand -hex 32)"
+          export YICORE_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
+          export YICORE_INTERACTION_MASTER_KEY="$(openssl rand -base64 32)"
+          export YICORE_DATASOURCE_MASTER_KEY="$(openssl rand -base64 32)"
+          export YICORE_DEMO_SMS_ENABLED=true
+          export YICORE_DEMO_SMS_KEY="gw_e2e_$(openssl rand -hex 8)"
+          export YICORE_DEMO_SMS_SECRET="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+          export YICORE_EXECUTION_FINALIZATION_JOURNAL_DIR="$RUNNER_TEMP/yicore-finalizations"
+          java -jar ../yicore-server/target/yicore-server-*.jar > "$RUNNER_TEMP/yicore-server.log" 2>&1 &
+          backend_pid=$!
+          gateway_pid=
+          trap 'status=$?; if [ "$status" -ne 0 ]; then tail -n 100 "$RUNNER_TEMP/yicore-server.log"; fi; kill "$backend_pid" ${gateway_pid:+"$gateway_pid"} 2>/dev/null || true; exit "$status"' EXIT
+          for attempt in {1..90}; do
+            if curl --fail --silent http://127.0.0.1:8714/actuator/health/readiness | grep -q '"status":"UP"'; then
+              break
+            fi
+            if ! kill -0 "$backend_pid" 2>/dev/null; then
+              echo 'Backend exited during startup'
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:8714/actuator/health/readiness > /dev/null
+          export YICORE_PLATFORM_URL=http://127.0.0.1:8714
+          export YICORE_GATEWAY_ENDPOINT=http://127.0.0.1:9091/yicore/rpc
+          export YICORE_GATEWAY_BIND=127.0.0.1
+          export YICORE_GATEWAY_KEY="$YICORE_DEMO_SMS_KEY"
+          export YICORE_GATEWAY_SECRET="$YICORE_DEMO_SMS_SECRET"
+          java -jar ../examples/sms-gateway/target/sms-gateway-0.1.0.jar > "$RUNNER_TEMP/yicore-gateway.log" 2>&1 &
+          gateway_pid=$!
+          npx playwright test --config=playwright.real.config.ts
+
+  docker-smoke:
+    name: Docker image smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Validate Compose file
+        shell: bash
+        env:
+          YICORE_DB_ROOT_PASSWORD: ci-placeholder
+          YICORE_DB_PASSWORD: ci-placeholder
+          YICORE_REDIS_PASSWORD: ci-placeholder
+          YICORE_JWT_SECRET: ci-placeholder
+          YICORE_BOOTSTRAP_TOKEN: ci-placeholder
+        run: docker compose config -q
+
+      - name: Build UI image
+        run: docker build -f docker/ui/Dockerfile .
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d7793b545071e98d581d3bf084a51c3213318a07 # v4.9.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Package server and script worker for image build
+        run: >-
+          ./mvnw -B --no-transfer-progress
+          -pl yicore-server,yicore-script-worker -am package
+          -DskipTests
+
+      - name: Build server image
+        run: docker build -f docker/server/Dockerfile .

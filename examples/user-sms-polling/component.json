@@ -1,0 +1,906 @@
+{
+  "documentVersion": "2.0",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "userId": {
+        "type": "string",
+        "title": "用户编号",
+        "description": "DummyJSON 虚构用户编号，默认 1",
+        "default": "1"
+      },
+      "content": {
+        "type": "string",
+        "title": "短信内容",
+        "default": "YiCore 演示通知，仅模拟发送"
+      },
+      "pollCount": {
+        "type": "integer",
+        "title": "回执查询次数",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 5
+      }
+    },
+    "required": [
+      "userId",
+      "content",
+      "pollCount"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "user": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "title": "名字"
+          },
+          "lastName": {
+            "type": "string",
+            "title": "姓氏"
+          },
+          "phone": {
+            "type": "string",
+            "title": "手机号"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone"
+        ],
+        "title": "用户信息"
+      },
+      "messageId": {
+        "type": "string",
+        "title": "消息编号"
+      },
+      "sendStatus": {
+        "type": "string",
+        "title": "发送状态"
+      },
+      "receipts": {
+        "type": "array",
+        "title": "全部查询回执",
+        "items": {
+          "type": "object",
+          "properties": {
+            "attempt": {
+              "type": "integer",
+              "title": "查询次数"
+            },
+            "messageId": {
+              "type": "string",
+              "title": "消息编号"
+            },
+            "status": {
+              "type": "string",
+              "title": "回执状态"
+            },
+            "demo": {
+              "type": "boolean",
+              "title": "模拟模式"
+            }
+          },
+          "required": [
+            "attempt",
+            "messageId",
+            "status",
+            "demo"
+          ]
+        },
+        "maxItems": 5
+      },
+      "uniqueStatuses": {
+        "type": "array",
+        "title": "去重回执状态",
+        "items": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "title": "回执状态"
+            },
+            "demo": {
+              "type": "boolean",
+              "title": "模拟模式"
+            }
+          },
+          "required": [
+            "status",
+            "demo"
+          ]
+        },
+        "maxItems": 5
+      },
+      "demo": {
+        "type": "boolean",
+        "title": "模拟发送"
+      }
+    },
+    "required": [
+      "user",
+      "messageId",
+      "sendStatus",
+      "receipts",
+      "uniqueStatuses",
+      "demo"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "S_u7a2m9",
+      "name": "组件输入",
+      "kind": "START",
+      "x": 360,
+      "y": 60,
+      "inputs": {}
+    },
+    {
+      "id": "D_k4b8q1",
+      "name": "HTTP 获取 mock 用户",
+      "kind": "DATA",
+      "x": 360,
+      "y": 230,
+      "inputs": {
+        "userId": {
+          "kind": "INPUT",
+          "path": [
+            "userId"
+          ]
+        }
+      },
+      "operationCode": "demo_http_user_profile",
+      "operationVersion": 1
+    },
+    {
+      "id": "M_p3n6r2",
+      "name": "JSON 取手机号并清洗",
+      "kind": "MAP",
+      "x": 360,
+      "y": 400,
+      "inputs": {
+        "firstName": {
+          "kind": "NODE",
+          "nodeId": "D_k4b8q1",
+          "path": [
+            "data",
+            "firstName"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        },
+        "lastName": {
+          "kind": "NODE",
+          "nodeId": "D_k4b8q1",
+          "path": [
+            "data",
+            "lastName"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        },
+        "phone": {
+          "kind": "NODE",
+          "nodeId": "D_k4b8q1",
+          "path": [
+            "data"
+          ],
+          "steps": [
+            {
+              "function": "JSON_GET",
+              "version": 1,
+              "path": "/phone",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "title": "名字"
+          },
+          "lastName": {
+            "type": "string",
+            "title": "姓氏"
+          },
+          "phone": {
+            "type": "string",
+            "title": "手机号"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      }
+    },
+    {
+      "id": "I_c8f2w5",
+      "name": "检查手机号非空",
+      "kind": "IF",
+      "x": 360,
+      "y": 570,
+      "inputs": {},
+      "condition": {
+        "logic": "RULE",
+        "left": {
+          "kind": "NODE",
+          "nodeId": "M_p3n6r2",
+          "path": [
+            "phone"
+          ]
+        },
+        "operator": "NOT_EMPTY"
+      }
+    },
+    {
+      "id": "H_v4s9d1",
+      "name": "手机号为空，终止",
+      "kind": "HALT",
+      "x": 740,
+      "y": 760,
+      "inputs": {},
+      "haltStatus": "FAILED"
+    },
+    {
+      "id": "A_t6e3j8",
+      "name": "准备短信内容",
+      "kind": "ATOMIC",
+      "x": 360,
+      "y": 760,
+      "inputs": {
+        "value": {
+          "kind": "INPUT",
+          "path": [
+            "content"
+          ],
+          "steps": [
+            {
+              "function": "TRIM",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "capability": "varAssign",
+      "config": {
+        "targetVar": "result"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "短信内容"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "title": "短信内容"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      }
+    },
+    {
+      "id": "A_g9m4x2",
+      "name": "演示短信网关",
+      "kind": "ATOMIC",
+      "x": 360,
+      "y": 930,
+      "inputs": {
+        "phone": {
+          "kind": "NODE",
+          "nodeId": "M_p3n6r2",
+          "path": [
+            "phone"
+          ]
+        },
+        "template": {
+          "kind": "CONSTANT",
+          "value": "LOGIN"
+        },
+        "content": {
+          "kind": "NODE",
+          "nodeId": "A_t6e3j8",
+          "path": [
+            "result"
+          ]
+        }
+      },
+      "capability": "actionTrigger",
+      "config": {
+        "subjectCode": "demo_sms",
+        "actionCode": "send",
+        "routeStrategy": "FIRST",
+        "failOnError": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "title": "手机号"
+          },
+          "template": {
+            "type": "string",
+            "title": "模板"
+          },
+          "content": {
+            "type": "string",
+            "title": "短信内容"
+          }
+        },
+        "required": [
+          "phone",
+          "template",
+          "content"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "msgId": {
+                "type": "string",
+                "title": "消息编号"
+              },
+              "status": {
+                "type": "string",
+                "title": "回执状态"
+              },
+              "demo": {
+                "type": "boolean",
+                "title": "模拟模式"
+              },
+              "instance": {
+                "type": "string",
+                "title": "网关实例"
+              }
+            },
+            "required": [
+              "msgId",
+              "status",
+              "demo",
+              "instance"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ]
+      }
+    },
+    {
+      "id": "F_r5h7c3",
+      "name": "轮询短信回执",
+      "kind": "FOR",
+      "x": 360,
+      "y": 1100,
+      "inputs": {
+        "messageId": {
+          "kind": "NODE",
+          "nodeId": "A_g9m4x2",
+          "path": [
+            "result",
+            "msgId"
+          ]
+        }
+      },
+      "loop": {
+        "times": {
+          "kind": "INPUT",
+          "path": [
+            "pollCount"
+          ]
+        },
+        "maxIterations": 5,
+        "body": {
+          "documentVersion": "2.0",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "messageId": {
+                "type": "string",
+                "title": "消息编号"
+              }
+            },
+            "required": [
+              "messageId"
+            ]
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "attempt": {
+                "type": "integer",
+                "title": "查询次数"
+              },
+              "messageId": {
+                "type": "string",
+                "title": "消息编号"
+              },
+              "status": {
+                "type": "string",
+                "title": "回执状态"
+              },
+              "demo": {
+                "type": "boolean",
+                "title": "模拟模式"
+              }
+            },
+            "required": [
+              "attempt",
+              "messageId",
+              "status",
+              "demo"
+            ]
+          },
+          "nodes": [
+            {
+              "id": "S_j3v8p5",
+              "name": "循环输入",
+              "kind": "START",
+              "x": 360,
+              "y": 60,
+              "inputs": {}
+            },
+            {
+              "id": "A_n7c2y4",
+              "name": "演示短信网关",
+              "kind": "ATOMIC",
+              "x": 360,
+              "y": 230,
+              "inputs": {
+                "messageId": {
+                  "kind": "INPUT",
+                  "path": [
+                    "messageId"
+                  ]
+                }
+              },
+              "capability": "actionTrigger",
+              "config": {
+                "subjectCode": "demo_sms",
+                "actionCode": "status",
+                "routeStrategy": "FIRST",
+                "failOnError": true
+              },
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "messageId": {
+                    "type": "string",
+                    "title": "消息编号"
+                  }
+                },
+                "required": [
+                  "messageId"
+                ]
+              },
+              "outputSchema": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "msgId": {
+                        "type": "string",
+                        "title": "消息编号"
+                      },
+                      "status": {
+                        "type": "string",
+                        "title": "回执状态"
+                      },
+                      "demo": {
+                        "type": "boolean",
+                        "title": "模拟模式"
+                      },
+                      "instance": {
+                        "type": "string",
+                        "title": "网关实例"
+                      }
+                    },
+                    "required": [
+                      "msgId",
+                      "status",
+                      "demo",
+                      "instance"
+                    ]
+                  }
+                },
+                "required": [
+                  "result"
+                ]
+              }
+            },
+            {
+              "id": "X_s4m9f6",
+              "name": "判断回执状态",
+              "kind": "SWITCH",
+              "x": 360,
+              "y": 400,
+              "inputs": {},
+              "selector": {
+                "kind": "NODE",
+                "nodeId": "A_n7c2y4",
+                "path": [
+                  "result",
+                  "status"
+                ]
+              },
+              "cases": [
+                "SIMULATED",
+                "NOT_FOUND"
+              ]
+            },
+            {
+              "id": "M_h8t1b3",
+              "name": "记录查询序号与回执",
+              "kind": "MAP",
+              "x": 160,
+              "y": 590,
+              "inputs": {
+                "attempt": {
+                  "kind": "INDEX",
+                  "path": [],
+                  "steps": [
+                    {
+                      "function": "ADD",
+                      "version": 1,
+                      "operand": {
+                        "kind": "CONSTANT",
+                        "value": 1
+                      }
+                    },
+                    {
+                      "function": "TO_INTEGER",
+                      "version": 1
+                    }
+                  ]
+                },
+                "messageId": {
+                  "kind": "INPUT",
+                  "path": [
+                    "messageId"
+                  ]
+                },
+                "status": {
+                  "kind": "NODE",
+                  "nodeId": "A_n7c2y4",
+                  "path": [
+                    "result",
+                    "status"
+                  ]
+                },
+                "demo": {
+                  "kind": "NODE",
+                  "nodeId": "A_n7c2y4",
+                  "path": [
+                    "result",
+                    "demo"
+                  ]
+                }
+              },
+              "outputSchema": {
+                "type": "object",
+                "properties": {
+                  "attempt": {
+                    "type": "integer",
+                    "title": "查询次数"
+                  },
+                  "messageId": {
+                    "type": "string",
+                    "title": "消息编号"
+                  },
+                  "status": {
+                    "type": "string",
+                    "title": "回执状态"
+                  },
+                  "demo": {
+                    "type": "boolean",
+                    "title": "模拟模式"
+                  }
+                },
+                "required": [
+                  "attempt",
+                  "messageId",
+                  "status",
+                  "demo"
+                ]
+              }
+            },
+            {
+              "id": "H_q6e4z7",
+              "name": "回执不存在，终止",
+              "kind": "HALT",
+              "x": 490,
+              "y": 590,
+              "inputs": {},
+              "haltStatus": "FAILED"
+            },
+            {
+              "id": "H_a5r3u8",
+              "name": "未知回执，终止",
+              "kind": "HALT",
+              "x": 820,
+              "y": 590,
+              "inputs": {},
+              "haltStatus": "FAILED"
+            },
+            {
+              "id": "E_w2k7d4",
+              "name": "返回本次查询结果",
+              "kind": "END",
+              "x": 160,
+              "y": 780,
+              "inputs": {
+                "attempt": {
+                  "kind": "NODE",
+                  "nodeId": "M_h8t1b3",
+                  "path": [
+                    "attempt"
+                  ]
+                },
+                "messageId": {
+                  "kind": "NODE",
+                  "nodeId": "M_h8t1b3",
+                  "path": [
+                    "messageId"
+                  ]
+                },
+                "status": {
+                  "kind": "NODE",
+                  "nodeId": "M_h8t1b3",
+                  "path": [
+                    "status"
+                  ]
+                },
+                "demo": {
+                  "kind": "NODE",
+                  "nodeId": "M_h8t1b3",
+                  "path": [
+                    "demo"
+                  ]
+                }
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "edge_S_j3v8p5_NEXT_A_n7c2y4",
+              "source": "S_j3v8p5",
+              "target": "A_n7c2y4",
+              "port": "NEXT"
+            },
+            {
+              "id": "edge_A_n7c2y4_NEXT_X_s4m9f6",
+              "source": "A_n7c2y4",
+              "target": "X_s4m9f6",
+              "port": "NEXT"
+            },
+            {
+              "id": "edge_X_s4m9f6_SIMULATED_M_h8t1b3",
+              "source": "X_s4m9f6",
+              "target": "M_h8t1b3",
+              "port": "SIMULATED"
+            },
+            {
+              "id": "edge_X_s4m9f6_NOT_FOUND_H_q6e4z7",
+              "source": "X_s4m9f6",
+              "target": "H_q6e4z7",
+              "port": "NOT_FOUND"
+            },
+            {
+              "id": "edge_X_s4m9f6_DEFAULT_H_a5r3u8",
+              "source": "X_s4m9f6",
+              "target": "H_a5r3u8",
+              "port": "DEFAULT"
+            },
+            {
+              "id": "edge_M_h8t1b3_NEXT_E_w2k7d4",
+              "source": "M_h8t1b3",
+              "target": "E_w2k7d4",
+              "port": "NEXT"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "L_b2q8n6",
+      "name": "按状态去重回执",
+      "kind": "COLLECTION",
+      "x": 360,
+      "y": 1270,
+      "inputs": {
+        "status": {
+          "kind": "ITEM",
+          "path": [
+            "status"
+          ]
+        },
+        "demo": {
+          "kind": "ITEM",
+          "path": [
+            "demo"
+          ]
+        }
+      },
+      "collection": {
+        "source": {
+          "kind": "NODE",
+          "nodeId": "F_r5h7c3",
+          "path": [
+            "items"
+          ]
+        },
+        "maxItems": 5,
+        "failurePolicy": "FAIL",
+        "distinctPaths": [
+          [
+            "status"
+          ]
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "回执状态"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "模拟模式"
+          }
+        },
+        "required": [
+          "status",
+          "demo"
+        ]
+      }
+    },
+    {
+      "id": "E_d1w6k9",
+      "name": "组件输出",
+      "kind": "END",
+      "x": 360,
+      "y": 1440,
+      "inputs": {
+        "user": {
+          "kind": "NODE",
+          "nodeId": "M_p3n6r2",
+          "path": []
+        },
+        "messageId": {
+          "kind": "NODE",
+          "nodeId": "A_g9m4x2",
+          "path": [
+            "result",
+            "msgId"
+          ]
+        },
+        "sendStatus": {
+          "kind": "NODE",
+          "nodeId": "A_g9m4x2",
+          "path": [
+            "result",
+            "status"
+          ]
+        },
+        "receipts": {
+          "kind": "NODE",
+          "nodeId": "F_r5h7c3",
+          "path": [
+            "items"
+          ]
+        },
+        "uniqueStatuses": {
+          "kind": "NODE",
+          "nodeId": "L_b2q8n6",
+          "path": [
+            "items"
+          ]
+        },
+        "demo": {
+          "kind": "NODE",
+          "nodeId": "A_g9m4x2",
+          "path": [
+            "result",
+            "demo"
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_S_u7a2m9_NEXT_D_k4b8q1",
+      "source": "S_u7a2m9",
+      "target": "D_k4b8q1",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_D_k4b8q1_NEXT_M_p3n6r2",
+      "source": "D_k4b8q1",
+      "target": "M_p3n6r2",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_M_p3n6r2_NEXT_I_c8f2w5",
+      "source": "M_p3n6r2",
+      "target": "I_c8f2w5",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_I_c8f2w5_TRUE_A_t6e3j8",
+      "source": "I_c8f2w5",
+      "target": "A_t6e3j8",
+      "port": "TRUE"
+    },
+    {
+      "id": "edge_I_c8f2w5_FALSE_H_v4s9d1",
+      "source": "I_c8f2w5",
+      "target": "H_v4s9d1",
+      "port": "FALSE"
+    },
+    {
+      "id": "edge_A_t6e3j8_NEXT_A_g9m4x2",
+      "source": "A_t6e3j8",
+      "target": "A_g9m4x2",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_A_g9m4x2_NEXT_F_r5h7c3",
+      "source": "A_g9m4x2",
+      "target": "F_r5h7c3",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_F_r5h7c3_NEXT_L_b2q8n6",
+      "source": "F_r5h7c3",
+      "target": "L_b2q8n6",
+      "port": "NEXT"
+    },
+    {
+      "id": "edge_L_b2q8n6_NEXT_E_d1w6k9",
+      "source": "L_b2q8n6",
+      "target": "E_d1w6k9",
+      "port": "NEXT"
+    }
+  ]
+}

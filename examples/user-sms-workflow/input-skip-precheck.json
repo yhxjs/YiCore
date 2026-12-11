@@ -1,0 +1,7 @@
+{
+  "requestTag": " fast-track ",
+  "userId": "2",
+  "content": "YiCore 跳过预查分支演示，仅模拟发送",
+  "pollCount": 5,
+  "precheckEnabled": false
+}

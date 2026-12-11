@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>YiCore 奕枢 · 时间线预览</title>
+<style>body{margin:0;background:#0b1118;color:#e7eef5;font:16px "Microsoft YaHei","Segoe UI",sans-serif}canvas{display:block;width:100%;max-height:90vh;object-fit:contain}footer{display:flex;gap:16px;align-items:center;padding:16px 24px}button{background:#6ed9c8;border:0;padding:8px 18px;color:#0b1118;cursor:pointer}input{flex:1;accent-color:#6ed9c8}</style>
+<canvas width="1920" height="1080"></canvas><footer><button id="play">播放</button><input id="seek" type="range" min="0" max="15" step="0.01" value="0" aria-label="时间线"><output id="time">0.00 / 15.00 秒</output></footer>
+<script type="module">
+import { drawScene } from './scene.mjs';
+import { VIDEO, COLORS, SCENES, COPY, EVENTS } from './timeline.mjs';
+const ctx=document.querySelector('canvas').getContext('2d'),seek=document.querySelector('#seek'),play=document.querySelector('#play'),time=document.querySelector('#time');
+let t=0,playing=false,last=performance.now();
+function tick(now){if(playing)t=Math.min(15,t+(now-last)/1000);last=now;if(t===15){playing=false;play.textContent='播放'}drawScene(ctx,t,{VIDEO,COLORS,SCENES,COPY,EVENTS});seek.value=t;time.textContent=t.toFixed(2)+' / 15.00 秒';requestAnimationFrame(tick)}
+play.onclick=()=>{if(t===15)t=0;playing=!playing;play.textContent=playing?'暂停':'播放';last=performance.now()};seek.oninput=()=>{t=Number(seek.value)};requestAnimationFrame(tick);
+</script></html>
+

@@ -1,0 +1,200 @@
+# YiCore 本地/演示编排
+# 前置：宿主机先构建 Server 与脚本 Worker jar
+#   export JAVA_HOME=... && mvn -pl yicore-server,yicore-script-worker -am package -DskipTests
+# 启动：
+#   cp .env.example .env   # 填入所有留空的密码和安全密钥
+#   docker compose up -d --build
+
+# 统一日志轮转：防止长期运行的容器日志无限增长占满磁盘
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+services:
+  mysql:
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    # 资源上限：防止失控任务拖垮宿主机（docker compose v2 支持 deploy.resources.limits）
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
+          pids: 200
+    logging: *default-logging
+    environment:
+      MYSQL_ROOT_PASSWORD: ${YICORE_DB_ROOT_PASSWORD:?YICORE_DB_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: yicore
+      MYSQL_USER: ${YICORE_DB_USER:-yicore}
+      MYSQL_PASSWORD: ${YICORE_DB_PASSWORD:?YICORE_DB_PASSWORD is required}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${YICORE_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=caching_sha2_password
+
+  redis:
+    image: redis:7@sha256:595cc6f2bb3af6e03347b90deb6123c6aa2c81dea05ce08128de8a174b6ac67b
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+          pids: 100
+    logging: *default-logging
+    environment:
+      REDIS_PASSWORD: ${YICORE_REDIS_PASSWORD:?YICORE_REDIS_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${YICORE_REDIS_HOST_PORT:-6379}:6379"
+    command:
+      - redis-server
+      - --requirepass
+      - ${YICORE_REDIS_PASSWORD:?YICORE_REDIS_PASSWORD is required}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  yicore-server:
+    build:
+      context: .
+      dockerfile: docker/server/Dockerfile
+    # Server 堆 512 MiB；默认每语言 1 个活跃 Worker（各 128 MiB 堆）。
+    # Worker 启动器计入待回收进程，总进程上限为每语言上限的 4 倍（默认 4）。
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "2.0"
+          pids: 512
+    logging: *default-logging
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp/yicore:rw,size=256m,uid=10001,gid=10001,mode=0700
+    volumes:
+      - finalization-data:/var/lib/yicore/finalization
+    environment:
+      # Spring Boot 松散绑定覆盖 application.yml
+      SPRING_DATASOURCE_URL: ${YICORE_DB_URL:-jdbc:mysql://mysql:3306/yicore?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8}
+      SPRING_DATASOURCE_USERNAME: ${YICORE_DB_USER:-yicore}
+      SPRING_DATASOURCE_PASSWORD: ${YICORE_DB_PASSWORD:?YICORE_DB_PASSWORD is required}
+      YICORE_REDIS_ENABLED: ${YICORE_REDIS_ENABLED:-true}
+      YICORE_REDIS_ADDRESS: ${YICORE_REDIS_ADDRESS:-redis://redis:6379}
+      YICORE_REDIS_PASSWORD: ${YICORE_REDIS_PASSWORD:?YICORE_REDIS_PASSWORD is required}
+      YICORE_SECURITY_JWT_SECRET: ${YICORE_JWT_SECRET:?YICORE_JWT_SECRET is required}
+      YICORE_JWT_EXPIRE_MS: ${YICORE_JWT_EXPIRE_MS:-86400000}
+      YICORE_SECURITY_BOOTSTRAP_TOKEN: ${YICORE_BOOTSTRAP_TOKEN:?YICORE_BOOTSTRAP_TOKEN is required}
+      YICORE_DEPLOYMENT_MODE: ${YICORE_DEPLOYMENT_MODE:-development}
+      YICORE_SECURITY_CORS_ALLOWED_ORIGINS: ${YICORE_CORS_ALLOWED_ORIGINS:-http://localhost:8521,http://127.0.0.1:8521,http://localhost:4173,http://127.0.0.1:4173}
+      YICORE_SECURITY_TRUSTED_PROXIES: ${YICORE_TRUSTED_PROXIES:-172.16.0.0/12}
+      YICORE_SECURITY_ALLOW_RESET_ADMIN: ${YICORE_ALLOW_RESET_ADMIN:-false}
+      YICORE_SECURITY_ALLOW_LOGIN_PROTECTION_UNLOCK: ${YICORE_ALLOW_LOGIN_PROTECTION_UNLOCK:-false}
+      YICORE_INTERACTION_MASTER_KEY: ${YICORE_INTERACTION_MASTER_KEY:-}
+      YICORE_DEMO_SMS_ENABLED: ${YICORE_DEMO_SMS_ENABLED:-false}
+      YICORE_DEMO_SMS_KEY: ${YICORE_DEMO_SMS_KEY:-}
+      YICORE_DEMO_SMS_SECRET: ${YICORE_DEMO_SMS_SECRET:-}
+      YICORE_DATASOURCE_MASTER_KEY: ${YICORE_DATASOURCE_MASTER_KEY:-}
+      YICORE_COOKIE_SECURE: ${YICORE_COOKIE_SECURE:-false}
+      YICORE_AUTH_MAX_BODY_BYTES: ${YICORE_AUTH_MAX_BODY_BYTES:-16384}
+      YICORE_SWAGGER_ENABLED: ${YICORE_SWAGGER_ENABLED:-false}
+      YICORE_CALLBACK_WORKER_THREADS: ${YICORE_CALLBACK_WORKER_THREADS:-2}
+      YICORE_CALLBACK_MAX_IN_FLIGHT: ${YICORE_CALLBACK_MAX_IN_FLIGHT:-100}
+      YICORE_WEBHOOK_MAX_REQUEST_BYTES: ${YICORE_WEBHOOK_MAX_REQUEST_BYTES:-1048576}
+      YICORE_ENGINE_MAX_BODY_BYTES: ${YICORE_ENGINE_MAX_BODY_BYTES:-5242880}
+      YICORE_WORKER_MAX_PER_LANGUAGE: ${YICORE_WORKER_MAX_PER_LANGUAGE:-1}
+      YICORE_RUNTIME_WORKER_MAX_HEAP_MB: ${YICORE_RUNTIME_WORKER_MAX_HEAP_MB:-128}
+      YICORE_EXECUTION_MAX_ATTEMPTS: ${YICORE_EXECUTION_MAX_ATTEMPTS:-3}
+      YICORE_EXECUTION_FINALIZATION_JOURNAL_DIR: /var/lib/yicore/finalization
+      YICORE_EXECUTION_BACKOFF_MS: ${YICORE_EXECUTION_BACKOFF_MS:-5000,30000,300000}
+      YICORE_EXECUTION_LEASE_DURATION_MS: ${YICORE_EXECUTION_LEASE_DURATION_MS:-60000}
+      YICORE_EXECUTION_HEARTBEAT_DELAY_MS: ${YICORE_EXECUTION_HEARTBEAT_DELAY_MS:-20000}
+      YICORE_EXECUTION_POLL_DELAY_MS: ${YICORE_EXECUTION_POLL_DELAY_MS:-1000}
+      YICORE_EXECUTION_RECOVERY_DELAY_MS: ${YICORE_EXECUTION_RECOVERY_DELAY_MS:-10000}
+      YICORE_EXECUTION_SHUTDOWN_GRACE_MS: ${YICORE_EXECUTION_SHUTDOWN_GRACE_MS:-30000}
+      YICORE_DATA_RETENTION_ENABLED: ${YICORE_DATA_RETENTION_ENABLED:-true}
+      YICORE_DATA_RETENTION_CRON: ${YICORE_DATA_RETENTION_CRON:-0 */10 * * * *}
+      YICORE_DATA_RETENTION_ZONE: ${YICORE_DATA_RETENTION_ZONE:-Asia/Shanghai}
+      YICORE_DATA_RETENTION_BATCH_SIZE: ${YICORE_DATA_RETENTION_BATCH_SIZE:-500}
+      YICORE_DATA_RETENTION_MAX_BATCHES: ${YICORE_DATA_RETENTION_MAX_BATCHES:-20}
+      YICORE_DATA_RETENTION_TROUBLESHOOTING_HOT_DAYS: ${YICORE_DATA_RETENTION_TROUBLESHOOTING_HOT_DAYS:-14}
+      YICORE_DATA_RETENTION_BUSINESS_HOT_DAYS: ${YICORE_DATA_RETENTION_BUSINESS_HOT_DAYS:-30}
+      YICORE_DATA_RETENTION_AUDIT_HOT_DAYS: ${YICORE_DATA_RETENTION_AUDIT_HOT_DAYS:-90}
+      YICORE_RUNTIME_ENABLED: ${YICORE_RUNTIME_ENABLED:-true}
+      YICORE_JOB_PROVIDER: ${YICORE_JOB_PROVIDER:-none}
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-yicore-server}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-otlp}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-otlp}
+      OTEL_LOGS_EXPORTER: ${OTEL_LOGS_EXPORTER:-otlp}
+    ports:
+      # 默认仅绑定回环地址：直连 8714 会绕过 nginx 层的请求体上限与安全头，
+      # 需要局域网/公网直连 API 时请显式覆盖 YICORE_SERVER_PORT 并自行评估暴露面
+      - "127.0.0.1:${YICORE_SERVER_PORT:-8714}:8714"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8714/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  yicore-ui:
+    build:
+      context: .
+      dockerfile: docker/ui/Dockerfile
+    environment:
+      YICORE_ENGINE_MAX_BODY_BYTES: ${YICORE_ENGINE_MAX_BODY_BYTES:-5242880}
+      YICORE_WEBHOOK_MAX_REQUEST_BYTES: ${YICORE_WEBHOOK_MAX_REQUEST_BYTES:-1048576}
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
+          pids: 64
+    logging: *default-logging
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:rw,size=16m,uid=101,gid=101,mode=0700
+      - /var/run:rw,size=1m,uid=101,gid=101,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # 默认仅绑定回环地址：UI 与其代理的 /api/ 均经本层对外，
+      # 需要局域网/公网访问运营台时请显式覆盖 YICORE_UI_PORT 并自行评估暴露面
+      - "127.0.0.1:${YICORE_UI_PORT:-8521}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      yicore-server:
+        condition: service_healthy
+
+volumes:
+  finalization-data:
+  mysql-data:

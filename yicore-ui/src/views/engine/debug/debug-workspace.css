@@ -1,0 +1,124 @@
+.debug-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.debug-request-panel,
+.debug-result-panel {
+  min-width: 0;
+  border-color: var(--yc-color-border);
+}
+
+.debug-request-panel :deep(.el-card__body),
+.debug-result-panel :deep(.el-card__body) {
+  padding: 14px;
+}
+
+.debug-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.debug-form :deep(.el-form-item) {
+  margin-bottom: 16px;
+}
+
+.input-contract {
+  width: 100%;
+}
+
+.params-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.params-help {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--yc-color-text-secondary);
+}
+
+.params-toolbar .params-help { margin: 0; }
+.params-paused { opacity: 0.6; }
+.params-error { margin-top: 8px; }
+
+.params-textarea :deep(textarea),
+.result-pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.result-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.debug-result-descriptions {
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.debug-result-descriptions :deep(.el-descriptions__content) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.debug-result-empty {
+  display: grid;
+  min-height: 360px;
+  place-items: center;
+  border: 1px dashed var(--yc-color-border-strong);
+  border-radius: var(--yc-radius-control);
+  color: var(--yc-color-text-muted);
+}
+
+.debug-steps-heading {
+  margin-bottom: 8px;
+  color: var(--yc-color-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.debug-steps-wrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.debug-steps-table {
+  min-width: 760px;
+}
+
+@media (max-width: 1199px) {
+  .debug-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .debug-workspace {
+    gap: 8px;
+  }
+
+  .debug-request-panel :deep(.el-button),
+  .debug-result-panel :deep(.el-button) {
+    min-height: 44px;
+  }
+
+  .debug-result-empty {
+    min-height: 220px;
+  }
+}

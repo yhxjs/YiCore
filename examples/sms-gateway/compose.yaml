@@ -1,0 +1,27 @@
+name: yicore-sms-demo
+services:
+  sms-gateway:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      YICORE_PLATFORM_URL: http://yicore-server:8714
+      YICORE_GATEWAY_KEY: ${YICORE_DEMO_SMS_KEY:?Configure YICORE_DEMO_SMS_KEY in the root .env}
+      YICORE_GATEWAY_SECRET: ${YICORE_DEMO_SMS_SECRET:?Configure YICORE_DEMO_SMS_SECRET in the root .env}
+      YICORE_GATEWAY_INSTANCE: sms-demo-1
+      YICORE_GATEWAY_ENDPOINT: http://sms-gateway:9091/yicore/rpc
+      YICORE_GATEWAY_PORT: 9091
+    ports:
+      - "127.0.0.1:9091:9091"
+    networks: [yicore]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+networks:
+  yicore:
+    external: true
+    name: yicore_default

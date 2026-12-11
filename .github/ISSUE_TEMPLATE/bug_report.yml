@@ -1,0 +1,76 @@
+name: Bug report
+description: Report a reproducible YiCore defect
+title: "[Bug] "
+labels: []
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues and did not find the same problem.
+          required: true
+        - label: I removed passwords, tokens, personal data, and other secrets from this report.
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: YiCore version
+      description: Provide a release, tag, or exact source revision.
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment mode
+      options:
+        - Docker Compose
+        - Local Java and Node.js
+        - Custom container or orchestration platform
+        - Other source build
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: List the smallest deterministic sequence that triggers the problem.
+      placeholder: |
+        1. Create...
+        2. Publish...
+        3. Execute...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or traces
+      description: Redact secrets, script source, personal data, internal hosts, and filesystem paths.
+      render: shell
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS, JDK, Maven, Node.js, browser, database, Redis, and deployment details that apply.
+    validations:
+      required: true

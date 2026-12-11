@@ -1,0 +1,21 @@
+/*
+ * Copyright (c) 2026 YiCore Contributors
+ * SPDX-License-Identifier: MIT
+ */
+.data-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+h1 { margin: 0 0 8px; font-size: 22px; font-weight: 650; }
+h2 { margin: 22px 0 12px; font-size: 16px; }
+p, .help { color: var(--yc-color-text-secondary); line-height: 1.6; }
+header p { margin: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar .el-input { width: 220px; }
+.list-panel { padding: 18px; background: var(--yc-color-surface); border: 1px solid var(--yc-color-border); border-radius: var(--yc-radius-panel); min-width: 0; }
+.el-pagination { margin-top: 18px; justify-content: flex-end; flex-wrap: wrap; }
+.el-alert { margin-bottom: 16px; }
+.two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.header-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.header-row .el-input { min-width: 0; }
+.preview-output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; padding: 14px; background: var(--yc-color-bg); border: 1px solid var(--yc-color-border); }
+@media (max-width: 600px) { .list-panel { padding: 10px; } .two-columns { grid-template-columns: 1fr; } .header-row { flex-wrap: wrap; } .header-row .el-input { flex: 1 1 130px; } }
+@media (max-width: 767px) { .toolbar { width: 100%; } .toolbar .el-input { width: 100%; } .toolbar .el-button + .el-button { margin-left: 0; } }

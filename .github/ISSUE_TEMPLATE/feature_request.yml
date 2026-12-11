@@ -1,0 +1,46 @@
+name: Feature request
+description: Propose a focused YiCore capability
+title: "[Feature] "
+labels: []
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues and roadmap items.
+          required: true
+        - label: This request concerns deterministic rule or component orchestration.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Describe the user or operational problem without prescribing implementation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+      description: Describe observable inputs, outputs, states, and failure behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Explain current workarounds or other designs considered.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and impact
+      description: Identify affected APIs, IR, persistence, configuration, UI, security, and breaking changes.
+    validations:
+      required: true
