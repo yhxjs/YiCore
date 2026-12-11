@@ -49,6 +49,7 @@ class EngineSchemaForeignKeyIntegrationTest {
         int port = freePort();
         server = new ProcessBuilder(mysqld.toString(), "--no-defaults", "--basedir=" + basedir,
                 "--datadir=" + data, "--bind-address=127.0.0.1", "--port=" + port,
+                "--socket=" + serverRoot.resolve("mysqld.sock"), "--mysqlx=0",
                 "--skip-log-bin", "--pid-file=" + serverRoot.resolve("mysqld.pid"))
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         jdbcUrl = "jdbc:mysql://127.0.0.1:" + port

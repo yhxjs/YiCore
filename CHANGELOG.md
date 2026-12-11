@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Component catalog filtering when no category is specified and default values for omitted flow document fields.
 - Loop cancellation and deadline tests now trigger control changes after an iteration finishes, with synchronous and asynchronous executor coverage.
 - Oversized webhook validation checks remain independent of the runner's validation-message language.
+- Temporary MySQL integration-test instances use isolated socket paths on Linux and disable the unused X Protocol listener.
 
 ### Changed
 

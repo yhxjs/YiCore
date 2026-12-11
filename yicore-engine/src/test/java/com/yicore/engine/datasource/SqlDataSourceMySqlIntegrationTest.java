@@ -65,7 +65,8 @@ class SqlDataSourceMySqlIntegrationTest {
         }
         server = new ProcessBuilder(mysqld.toString(), "--no-defaults", "--basedir=" + basedir,
                 "--datadir=" + data, "--bind-address=127.0.0.1", "--port=" + port,
-                "--skip-log-bin", "--mysqlx=0", "--pid-file=" + serverRoot.resolve("mysqld.pid"))
+                "--socket=" + serverRoot.resolve("mysqld.sock"), "--mysqlx=0",
+                "--skip-log-bin", "--pid-file=" + serverRoot.resolve("mysqld.pid"))
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         jdbcUrl = "jdbc:mysql://127.0.0.1:" + port + "/?serverTimezone=UTC&characterEncoding=UTF-8";
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
